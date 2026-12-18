@@ -3,6 +3,8 @@
 # Do not let Android Studio upgrade them.
 agp = "8.7.0"
 kotlin = "2.1.0"
+# Stay on 5.17 for the M300: see CLAUDE.md.
+djiMsdk = "5.17.0"
 # Chosen to build with compileSdk 35.
 coreKtx = "1.15.0"
 junit = "4.13.2"
@@ -14,6 +16,8 @@ activityKtx = "1.10.1"
 constraintlayout = "2.2.1"
 
 [libraries]
+dji-sdk-aircraft = { group = "com.dji", name = "dji-sdk-v5-aircraft", version.ref = "djiMsdk" }
+dji-sdk-aircraft-provided = { group = "com.dji", name = "dji-sdk-v5-aircraft-provided", version.ref = "djiMsdk" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

@@ -3,6 +3,17 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// The DJI key stays out of git: it lives in local.properties as DJI_API_KEY.
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+def djiApiKey = localProperties.getProperty('DJI_API_KEY', '').trim()
+if (djiApiKey.isEmpty()) {
+    logger.warn('DJI_API_KEY is missing from local.properties: the app will build, but DJI will refuse to register it.')
+}
+
 android {
     namespace 'com.nob.flymacro.standalone'
     compileSdk 35
@@ -15,6 +26,13 @@ android {
         versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders["DJI_API_KEY"] = djiApiKey
+        ndk {
+            // DJI's SDK only supports this processor type, so the app does not run on a PC emulator.
+            //noinspection ChromeOsAbiSupport
+            abiFilters 'arm64-v8a'
+        }
     }
 
     buildTypes {
@@ -30,10 +48,22 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
+    packaging {
+        jniLibs {
+            // DJI requires its native libraries to be extracted on install and left unmodified.
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/*.so"
+            pickFirsts += "**/libc++_shared.so"
+        }
+    }
 }
 
 dependencies {
     implementation project(':macro-core')
+
+    // DJI ships the classes to compile against separately from the ones that run on the device.
+    implementation libs.dji.sdk.aircraft
+    compileOnly libs.dji.sdk.aircraft.provided
 
     implementation libs.androidx.activity.ktx
     implementation libs.androidx.appcompat

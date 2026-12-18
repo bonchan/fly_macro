@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">FlyMacro</string>
+
+    <string name="status_registration">DJI registration: %1$s</string>
+    <string name="status_controller">Remote controller: %1$s</string>
+    <string name="status_drone">Drone: %1$s</string>
+    <string name="status_model">Model: %1$s</string>
+    <string name="status_permissions">Permissions: %1$s</string>
+
+    <string name="registration_starting">starting…</string>
+    <string name="registration_done">registered</string>
+    <string name="registration_failed">failed (%1$s)</string>
+    <string name="connected">connected</string>
+    <string name="not_connected">not connected</string>
+    <string name="unknown">unknown</string>
+    <string name="permissions_granted">granted</string>
+    <string name="permissions_missing">missing location or storage</string>
 </resources>

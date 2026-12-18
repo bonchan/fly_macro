@@ -24,6 +24,13 @@ Package `com.nob.flymacro.core`:
 - `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
 - `macro/Macro`: the pattern every macro follows. One class per macro (`CrossLine`, `HoldSticks`, ...).
 
+### Reading app-standalone
+Package `com.nob.flymacro.standalone`:
+- `FlyMacroApp`: unpacks DJI's SDK, then starts it. The order matters.
+- `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`.
+- `MainActivity`: a status screen showing that state.
+- DJI code stays in the `dji` package; only `FlyMacroApp`'s unpacking call is outside it.
+
 ### Reading DJI's sample
 Under `SampleCode-V5/`:
 - `android-sdk-v5-as/`: the project to open in Android Studio. `dependencies.gradle` has the SDK versions,
@@ -54,7 +61,12 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 .\gradlew.bat --parallel :macro-core:test :app-standalone:testDebugUnitTest :app-standalone:assembleDebug
 ```
 
-DJI asks for Java 17. This project builds with Android Studio's Java 21; DJI's SDK has not been tried with it.
+DJI asks for Java 17, but the app builds with Android Studio's Java 21, SDK included.
+
+The app is arm64 only, so it does not run on a PC emulator: test on the controller.
+
+To update DJI's SDK, change `djiMsdk` in `gradle/libs.versions.toml`. `enableJetifier`, which DJI's guide sets,
+is not needed: no dependency uses the old support libraries (checked with `checkJetifier`).
 
 ## Hardware
 - M300 RTK with Smart Controller Enterprise: standalone app only, DJI's plugin does not support the M300.
@@ -76,11 +88,12 @@ DJI asks for Java 17. This project builds with Android Studio's Java 21; DJI's S
   https://developer.dji.com/doc/mobile-sdk-tutorial/en/Mobile-SDK/basic-introduction/basic-concepts/flight-controller.html
 
 ## Status
-Done: modules, matching build versions, the core's basic types and their tests. `app-standalone` is still
-Android Studio's empty screen. No DJI code and no macros yet.
+Done: modules, matching build versions, the core's basic types and their tests. MSDK 5.17 is in
+`app-standalone`, with start-up, registration and a status screen. It builds, but has not run on the
+controller yet. No macros and no stick control yet.
 
-Next: add MSDK 5.17 to `app-standalone` (DJI key, UI kit, start-up), then connect to the M300 with the
-propellers off and use DJI's simulator.
+Next: run it on the controller and check that it registers and sees the M300 (propellers off). Then add
+DJI's UI kit (video and map), then stick control in DJI's simulator.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.
