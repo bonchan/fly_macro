@@ -33,6 +33,12 @@ class SimulatedDrone(
     var headingDeg = 0.0
         private set
 
+    /** Where the camera points, as in [CameraState]. It turns together with the drone. */
+    var cameraYawDeg = 0.0
+        private set
+    var cameraPitchDeg = -10.0
+        private set
+
     /** Current speeds relative to the nose. */
     var velocity = MoveCommand.HOVER
         private set
@@ -51,6 +57,8 @@ class SimulatedDrone(
             longitude = homeLongitude + eastM / (METRES_PER_DEGREE * cos(Math.toRadians(homeLatitude))),
             heightM = heightM,
             headingDeg = headingDeg,
+            acceptsCommands = phase == Phase.FLYING,
+            camera = CameraState(yawDeg = cameraYawDeg, pitchDeg = cameraPitchDeg),
         )
 
     fun takeOff() {
@@ -68,6 +76,17 @@ class SimulatedDrone(
     /** Stops landing or returning home, and hovers. */
     fun cancel() {
         if (phase == Phase.LANDING || phase == Phase.RETURNING_HOME) phase = Phase.FLYING
+    }
+
+    fun turnCamera(yawDegPerSec: Double, pitchDegPerSec: Double, elapsedMs: Long) {
+        cameraYawDeg = (cameraYawDeg + yawDegPerSec * elapsedMs / 1000).coerceIn(-MAX_CAMERA_YAW_DEG, MAX_CAMERA_YAW_DEG)
+        cameraPitchDeg = (cameraPitchDeg + pitchDegPerSec * elapsedMs / 1000).coerceIn(-90.0, 30.0)
+    }
+
+    /** Turns the camera back in line with the nose, a bit more every time it is called. */
+    fun centreCamera(elapsedMs: Long) {
+        val step = CENTRE_CAMERA_DEG_PER_SEC * elapsedMs / 1000
+        cameraYawDeg -= cameraYawDeg.coerceIn(-step, step)
     }
 
     /** Moves time forward by [elapsedMs]. [command] only counts while the pilot or a macro is in control. */
@@ -131,5 +150,7 @@ class SimulatedDrone(
         const val AUTO_VERTICAL_MPS = 1.5
         const val TAKE_OFF_HEIGHT_M = 1.2
         const val ARRIVED_M = 0.5
+        const val MAX_CAMERA_YAW_DEG = 170.0
+        const val CENTRE_CAMERA_DEG_PER_SEC = 60.0
     }
 }

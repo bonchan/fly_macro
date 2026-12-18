@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark edges under the light lines, to see it on any video. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:pathData="M20,4V15M20,25V36M4,20H15M25,20H36"
+        android:strokeWidth="4"
+        android:strokeColor="#99000000" />
+    <path
+        android:pathData="M20,5V14M20,26V35M5,20H14M26,20H35"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FFFF4040" />
+    <path
+        android:fillColor="#FFFF4040"
+        android:pathData="M19,19h2v2h-2z" />
+</vector>

@@ -13,8 +13,14 @@ interface StickSource {
     val sticks: Sticks
     val mode: StickMode
 
-    /** The dial that tilts the camera, from -1 (down) to 1 (up). */
-    val dial: Double
+    /** The left dial tilts the camera, from -1 (down) to 1 (up). */
+    val tiltDial: Double
+
+    /** The right dial turns the camera, from -1 (left) to 1 (right). */
+    val turnDial: Double
+
+    /** Called when the pilot presses the pause button. */
+    var onPause: () -> Unit
 
     fun stop()
 }
@@ -30,15 +36,24 @@ class RemoteSticks : StickSource {
         private set
 
     @Volatile
-    override var dial = 0.0
+    override var tiltDial = 0.0
         private set
+
+    @Volatile
+    override var turnDial = 0.0
+        private set
+
+    @Volatile
+    override var onPause: () -> Unit = {}
 
     init {
         listen(RemoteControllerKey.KeyStickLeftHorizontal) { update { copy(leftHorizontal = it.toShare()) } }
         listen(RemoteControllerKey.KeyStickLeftVertical) { update { copy(leftVertical = it.toShare()) } }
         listen(RemoteControllerKey.KeyStickRightHorizontal) { update { copy(rightHorizontal = it.toShare()) } }
         listen(RemoteControllerKey.KeyStickRightVertical) { update { copy(rightVertical = it.toShare()) } }
-        listen(RemoteControllerKey.KeyLeftDial) { dial = it.toShare() }
+        listen(RemoteControllerKey.KeyLeftDial) { tiltDial = it.toShare() }
+        listen(RemoteControllerKey.KeyRightDial) { turnDial = it.toShare() }
+        listen(RemoteControllerKey.KeyPauseButtonDown) { if (it == true) onPause() }
         listen(RemoteControllerKey.KeyControlMode) {
             mode = when (it) {
                 ControlMode.JP -> StickMode.MODE_1

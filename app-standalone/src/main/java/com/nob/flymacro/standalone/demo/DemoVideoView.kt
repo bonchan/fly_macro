@@ -13,7 +13,7 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.tan
 
-/** Draws what the demo drone "sees": open ground and a power line that runs east to west, north of home. */
+/** Draws what the demo drone "sees" of the [DemoLandscape]. */
 class DemoVideoView(
     context: Context,
     private val drone: DemoDrone,
@@ -38,7 +38,7 @@ class DemoVideoView(
 
     override fun onDraw(canvas: Canvas) {
         val fpv = shownCamera() == ComponentIndexType.FPV
-        view = drone.camera.let { if (fpv) it.copy(pitchDeg = 0.0, zoom = 1.0) else it }
+        view = drone.camera.let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0) else it }
         val isThermal = !fpv && view.lens == CameraVideoStreamSourceType.INFRARED_CAMERA
         val colours = if (isThermal) thermal else daylight
         focal = width / 2.0 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
@@ -71,25 +71,10 @@ class DemoVideoView(
 
     private fun drawPowerLine(canvas: Canvas, colours: Colours) {
         paint.color = colours.line
-        for (tower in -4..4) {
-            val east = tower * SPAN_M
-            segment(canvas, LINE_NORTH_M, east - 2.5, 0.0, LINE_NORTH_M, east, TOWER_M, 3f)
-            segment(canvas, LINE_NORTH_M, east + 2.5, 0.0, LINE_NORTH_M, east, TOWER_M, 3f)
-            segment(canvas, LINE_NORTH_M - ARM_M, east, WIRE_M, LINE_NORTH_M + ARM_M, east, WIRE_M, 3f)
-            if (tower == 4) continue
-            for (side in -1..1) {
-                val north = LINE_NORTH_M + side * ARM_M
-                for (part in 0 until WIRE_PARTS) {
-                    val from = part / WIRE_PARTS.toDouble()
-                    val to = (part + 1) / WIRE_PARTS.toDouble()
-                    segment(canvas, north, east + from * SPAN_M, wireHeight(from), north, east + to * SPAN_M, wireHeight(to), 1.5f)
-                }
-            }
+        for ((from, to, isWire) in DemoLandscape.beams) {
+            segment(canvas, from.northM, from.eastM, from.upM, to.northM, to.eastM, to.upM, if (isWire) 1.5f else 3f)
         }
     }
-
-    /** Wires hang lower in the middle of a span. */
-    private fun wireHeight(share: Double) = WIRE_M - 4 * SAG_M * share * (1 - share)
 
     private fun segment(
         canvas: Canvas,
@@ -108,11 +93,11 @@ class DemoVideoView(
 
     /** Distance ahead, to the right and up, as the camera sees the point. */
     private fun toCamera(north: Double, east: Double, up: Double): DoubleArray {
-        val heading = Math.toRadians(view.headingDeg)
+        val heading = Math.toRadians(view.headingDeg + view.yawDeg)
         val pitch = Math.toRadians(view.pitchDeg)
         val dNorth = north - view.northM
         val dEast = east - view.eastM
-        val dUp = up - view.heightM - EYE_M
+        val dUp = up - view.heightM
         val ahead = dNorth * cos(heading) + dEast * sin(heading)
         return doubleArrayOf(
             ahead * cos(pitch) + dUp * sin(pitch),
@@ -133,15 +118,7 @@ class DemoVideoView(
     private companion object {
         const val FRAME_MS = 40L
         const val NEAR_M = 0.3
-        const val EYE_M = 0.5
         const val GRID_M = 10.0
         const val GRID_LINES = 30
-        const val LINE_NORTH_M = 60.0
-        const val SPAN_M = 120.0
-        const val TOWER_M = 32.0
-        const val WIRE_M = 28.0
-        const val ARM_M = 4.0
-        const val SAG_M = 4.0
-        const val WIRE_PARTS = 12
     }
 }

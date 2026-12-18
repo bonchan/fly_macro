@@ -2,9 +2,13 @@ package com.nob.flymacro.standalone.demo
 
 import android.util.Log
 import com.nob.flymacro.core.drone.DroneLimits
+import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.drone.MoveCommand
 import com.nob.flymacro.core.drone.SimulatedDrone
 import com.nob.flymacro.core.drone.SimulatedDrone.Phase
+import com.nob.flymacro.core.macro.Macro
+import com.nob.flymacro.core.macro.MacroRunner
+import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.flight.Camera
 import dji.sdk.keyvalue.key.AirLinkKey
@@ -26,6 +30,8 @@ import dji.sdk.keyvalue.value.camera.CameraStorageInfos
 import dji.sdk.keyvalue.value.camera.CameraStorageLocation
 import dji.sdk.keyvalue.value.camera.CameraType
 import dji.sdk.keyvalue.value.camera.CameraVideoStreamSourceType
+import dji.sdk.keyvalue.value.camera.LaserMeasureInformation
+import dji.sdk.keyvalue.value.camera.LaserMeasureState
 import dji.sdk.keyvalue.value.camera.SDCardLoadState
 import dji.sdk.keyvalue.value.camera.ZoomRatiosRange
 import dji.sdk.keyvalue.value.common.Attitude
@@ -53,12 +59,13 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** What the demo video needs to draw. Metres from home, degrees. */
+/** What the demo video needs to draw. Metres from home, degrees, and [yawDeg] from the drone's nose. */
 data class DemoCamera(
     val northM: Double = 0.0,
     val eastM: Double = 0.0,
     val heightM: Double = 0.0,
     val headingDeg: Double = 0.0,
+    val yawDeg: Double = 0.0,
     val pitchDeg: Double = 0.0,
     val lens: CameraVideoStreamSourceType = CameraVideoStreamSourceType.WIDE_CAMERA,
     val zoom: Double = 1.0,
@@ -77,7 +84,6 @@ class DemoDrone : DroneSource {
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "demo-drone").apply { isDaemon = true } }
 
     private var sticks: StickSource? = null
-    private var gimbalPitchDeg = -10.0
     private var battery = 96.0
     private var flightTimeMs = 0L
     private var recordingMs = 0L
@@ -86,9 +92,25 @@ class DemoDrone : DroneSource {
     var camera = DemoCamera()
         private set
 
+    /** What a macro knows about this drone. */
+    @Volatile
+    var state: DroneState = flight.state
+        private set
+
+    @Volatile
+    var macroStatus: MacroStatus = MacroStatus.Idle
+        private set
+
+    private val macros = MacroRunner(limits) { macroStatus = it }
+
+    fun startMacro(macro: Macro) = macros.start(macro)
+
+    fun stopMacro(reason: String) = macros.stop(reason)
+
     /** Call once. */
     fun start(sticks: StickSource) {
         this.sticks = sticks
+        sticks.onPause = { stopMacro("you pressed pause") }
         thread.execute { logErrors(::publishFixedValues) }
         thread.scheduleWithFixedDelay({ logErrors { step(sticks) } }, 0, STEP_MS, TimeUnit.MILLISECONDS)
     }
@@ -178,10 +200,9 @@ class DemoDrone : DroneSource {
         publish(AirLinkKey.KeyLinkSignalQuality, 100)
 
         publish(GimbalKey.KeyConnection, true)
-        publish(GimbalKey.KeyYawRelativeToAircraftHeading, 0.0)
         publish(
             GimbalKey.KeyGimbalAttitudeRange,
-            GimbalAttitudeRange(DoubleMinMax(0.0, 0.0), DoubleMinMax(-90.0, 30.0), DoubleMinMax(-30.0, 30.0)),
+            GimbalAttitudeRange(DoubleMinMax(0.0, 0.0), DoubleMinMax(-90.0, 30.0), DoubleMinMax(-170.0, 170.0)),
         )
 
         publish(CameraKey.KeyConnection, true)
@@ -197,6 +218,7 @@ class DemoDrone : DroneSource {
         publish(CameraKey.KeyCameraZoomRatios, 5.0)
         publish(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
         publish(CameraKey.KeyThermalZoomRatios, 1.0)
+        publish(CameraKey.KeyLaserMeasureEnabled, false)
         publish(CameraKey.KeySDCardAvailablePhotoCount, 999)
         publish(
             CameraKey.KeyCameraStorageInfos,
@@ -209,8 +231,12 @@ class DemoDrone : DroneSource {
 
     /** Moves the camera on every step, and reports the rest at about the rate of a real drone. */
     private fun step(sticks: StickSource) {
-        flight.step(sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
-        moveCamera(sticks.dial)
+        val macro = macros.next(state, sticks.sticks)
+        flight.step(macro?.command ?: sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
+        flight.turnCamera(sticks.turnDial * GIMBAL_DEG_PER_SEC, sticks.tiltDial * GIMBAL_DEG_PER_SEC, STEP_MS)
+        if (macro?.centreCamera == true) flight.centreCamera(STEP_MS)
+        updateCamera()
+        state = flight.state.run { copy(camera = camera.copy(laserM = measure())) }
         steps++
         if (steps % STEPS_PER_REPORT == 0) report(STEP_MS * STEPS_PER_REPORT)
     }
@@ -219,7 +245,7 @@ class DemoDrone : DroneSource {
     private var speedReported = MoveCommand.HOVER
 
     private fun report(elapsedMs: Long) {
-        val state = flight.state
+        val state = state
         val before = speedReported
         val speed = flight.velocity
         speedReported = speed
@@ -242,7 +268,7 @@ class DemoDrone : DroneSource {
                 -speed.upMps,
             ),
         )
-        val yaw = if (state.headingDeg > 180) state.headingDeg - 360 else state.headingDeg
+        val yaw = state.headingDeg.toDjiAngle()
         publish(FlightControllerKey.KeyCompassHeading, yaw)
         val perSecond = 1000.0 / elapsedMs
         publish(
@@ -260,12 +286,27 @@ class DemoDrone : DroneSource {
         publish(FlightControllerKey.KeyFCFlightMode, flight.phase.toDjiMode())
         publish(FlightControllerKey.KeyFlightModeString, flight.phase.toText())
 
-        publish(GimbalKey.KeyGimbalAttitude, Attitude(gimbalPitchDeg, 0.0, yaw))
+        publish(GimbalKey.KeyYawRelativeToAircraftHeading, state.camera.yawDeg)
+        publish(
+            GimbalKey.KeyGimbalAttitude,
+            Attitude(state.camera.pitchDeg, 0.0, (state.headingDeg + state.camera.yawDeg).toDjiAngle()),
+        )
+        reportLaser()
         if (read(CameraKey.KeyIsRecording) == true) {
             recordingMs += elapsedMs
             publish(CameraKey.KeyRecordingTime, (recordingMs / 1000).toInt())
         }
         reportBattery(flying, elapsedMs)
+    }
+
+    private fun Double.toDjiAngle() = (this + 180.0).mod(360.0) - 180.0
+
+    private fun reportLaser() {
+        val laserM = state.camera.laserM
+        val measured = LaserMeasureInformation()
+        measured.distance = laserM ?: 0.0
+        measured.laserMeasureState = if (laserM == null) LaserMeasureState.NO_SIGNAL else LaserMeasureState.NORMAL
+        publish(CameraKey.KeyLaserMeasureInformation, measured)
     }
 
     private var batteryReported = -1
@@ -306,15 +347,22 @@ class DemoDrone : DroneSource {
         )
     }
 
-    private fun moveCamera(dial: Double) {
-        gimbalPitchDeg = (gimbalPitchDeg + dial * GIMBAL_DEG_PER_SEC * STEP_MS / 1000).coerceIn(-90.0, 30.0)
+    /** What the laser measures right now, or null when it is off or hits nothing. */
+    private fun measure(): Double? {
+        if (read(CameraKey.KeyLaserMeasureEnabled) != true) return null
+        val eye = Point(camera.northM, camera.eastM, camera.heightM)
+        return DemoLandscape.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
+    }
+
+    private fun updateCamera() {
         val lens = read(CameraKey.KeyCameraVideoStreamSource) ?: CameraVideoStreamSourceType.WIDE_CAMERA
         camera = DemoCamera(
             northM = flight.northM,
             eastM = flight.eastM,
-            heightM = flight.heightM,
+            heightM = flight.heightM + CAMERA_HEIGHT_M,
             headingDeg = flight.headingDeg,
-            pitchDeg = gimbalPitchDeg,
+            yawDeg = flight.cameraYawDeg,
+            pitchDeg = flight.cameraPitchDeg,
             lens = lens,
             zoom = when (lens) {
                 CameraVideoStreamSourceType.ZOOM_CAMERA -> read(CameraKey.KeyCameraZoomRatios)
@@ -392,6 +440,9 @@ class DemoDrone : DroneSource {
         private const val STEPS_PER_REPORT = 2
         private const val PHOTO_MS = 700L
         private const val GIMBAL_DEG_PER_SEC = 40.0
+
+        /** Above the ground when the drone stands on it. */
+        private const val CAMERA_HEIGHT_M = 0.5
         private const val BATTERY_MS_PER_PERCENT = 25_000.0
     }
 }

@@ -24,7 +24,10 @@ Package `com.nob.flymacro.core`:
 - `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
-- `macro/Macro`: the pattern every macro follows. One class per macro (`CrossLine`, `HoldSticks`, ...).
+- `macro/Macro`: the pattern every macro follows. One class per macro.
+- `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
+- `macro/CrossLine`: crosses a line and turns 180 degrees. `plan()` works out the distance from the laser and the
+  camera's tilt, and says why it cannot start. Its limits are in `Settings`.
 
 ### Reading app-standalone
 Package `com.nob.flymacro.standalone`:
@@ -35,9 +38,13 @@ Package `com.nob.flymacro.standalone`:
 - `flight/FlightActivity`: the flight screen, based on DJI's `DefaultLayoutActivity`. `CameraViews` decides what the
   camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
-  R1 to R3 are kept for macros. The Smart Controller Enterprise has none, so everything also has a button on screen.
+  R1 starts and stops the macro, R2 and R3 are kept for more. The Smart Controller Enterprise has none, so everything
+  also has a button on screen.
+- `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
+  the camera's laser. Macros only fly in demo mode for now.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
-  `DemoMode` refuses to start with a drone connected and ends when one connects.
+  `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoLandscape` is the power line
+  that the demo video draws and the demo laser measures. The left dial tilts the camera and the right dial turns it.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
 - Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
@@ -111,10 +118,10 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings and demo mode. Not flown or tried with a real drone yet. No macros and no
-stick control yet.
+buttons), the L/R buttons, hidden settings, demo mode, the laser button and the first macro (cross and turn 180) in demo
+mode. Not flown or tried with a real drone yet, the laser included. No stick control of a real drone yet.
 
-Next: the first macro, tried in demo mode. Then DJI's simulator with a real drone, propellers off.
+Next: a way to manage several macros. Then stick control, in DJI's simulator with a real drone, propellers off.
 
 Known limits of the flight screen:
 - The map needs internet, except for places already seen. It has no satellite images yet.
@@ -123,8 +130,8 @@ Known limits of the flight screen:
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.
 
-Still to ask the user: camera, RTK or not, distance from the wires, whether to come back down to the same
-height after crossing, and whether the KML has real wire heights.
+Still to ask the user: camera, RTK or not, how close over the wires `CrossLine` may pass (now 5 m), and whether the KML
+has real wire heights.
 
 ## Credits
 Built by nob with help from Claude (Anthropic).

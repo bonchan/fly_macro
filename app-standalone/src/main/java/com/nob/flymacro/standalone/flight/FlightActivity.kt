@@ -77,11 +77,12 @@ import dji.v5.ux.visualcamera.CameraVisiblePanelWidget
 import dji.v5.ux.visualcamera.zoom.FocalZoomWidget
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * The flight screen: video, map and DJI's widgets. Based on DefaultLayoutActivity in DJI's sample, with our own
- * camera buttons, a map that swaps places with the video, the controller's side buttons, and demo mode.
+ * camera buttons, a map that swaps places with the video, the controller's side buttons, macros and demo mode.
  */
 class FlightActivity : AppCompatActivity() {
 
@@ -117,6 +118,7 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
+    private val macros by lazy { MacroPanel(this, demo, SideButton.R1.name.takeIf { hasSideButtons }) }
     private var lens = CameraLensType.UNKNOWN
     private var mapIsLarge = false
     private var mapFollowsDrone = true
@@ -168,7 +170,11 @@ class FlightActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                DemoMode.drone.collect { if (it !== demo) leaveDemo() }
+                launch { DemoMode.drone.collect { if (it !== demo) leaveDemo() } }
+                while (true) {
+                    macros.refresh()
+                    delay(MACRO_REFRESH_MS)
+                }
             }
         }
     }
@@ -302,6 +308,8 @@ class FlightActivity : AppCompatActivity() {
                 (it as? ICameraIndex)?.updateIfNeeded(camera.djiType, lens)
             }
         }
+        val payload = listOfNotNull(camera, cameras.sources.small).find { !it.isForFlying }
+        macros.onVideoChanged(payload, inMainVideo = showsPayload && !mapIsLarge)
         refreshViewButtons()
     }
 
@@ -350,11 +358,11 @@ class FlightActivity : AppCompatActivity() {
         }
     }
 
-    /** R1, R2 and R3 do nothing yet: they are kept for the macros. */
+    /** R1 starts and stops the macro. R2 and R3 do nothing yet: they are kept for more macros. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val side = SideButton.of(event.keyCode) ?: return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            viewActions().find { it.side == side }?.run?.invoke()
+            if (side == SideButton.R1) macros.startOrStop() else viewActions().find { it.side == side }?.run?.invoke()
         }
         return true
     }
@@ -418,6 +426,12 @@ class FlightActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /** The pilot cannot see or stop a macro from another screen. */
+    override fun onStop() {
+        demo?.stopMacro("you left the flight screen")
+        super.onStop()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
@@ -435,6 +449,7 @@ class FlightActivity : AppCompatActivity() {
         MediaDataCenter.getInstance().cameraStreamManager.removeAvailableCameraUpdatedListener(cameraListener)
         DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
         cameras.stop()
+        macros.stop()
         map.onDestroy()
         super.onDestroy()
     }
@@ -443,6 +458,7 @@ class FlightActivity : AppCompatActivity() {
 
     private companion object {
         const val MAP_IS_LARGE = "mapIsLarge"
+        const val MACRO_REFRESH_MS = 200L
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
     }
 }

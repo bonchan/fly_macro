@@ -39,6 +39,17 @@
     <string name="view_video">Video</string>
     <string name="swap_map">Swap map and video</string>
     <string name="centre_map">Centre on drone</string>
+    <string name="laser_on">Laser: on</string>
+    <string name="laser_off">Laser: off</string>
+    <string name="laser_failed">The laser does not answer. This camera may not have one.</string>
+    <string name="laser_distance">%1$.1f m</string>
+    <string name="laser_no_distance">No laser distance</string>
+    <string name="macro_plan">cross %1$d m, %2$d m above</string>
+    <string name="macro_stop">Stop</string>
+    <string name="macro_finished">%1$s finished</string>
+    <string name="macro_stopped">%1$s stopped: %2$s</string>
+    <string name="macro_needs_laser">Turn the laser on and aim at the line first</string>
+    <string name="macros_only_in_demo">Macros only fly in demo mode for now</string>
     <string name="lens_wide">Wide</string>
     <string name="lens_zoom">Zoom</string>
     <string name="lens_thermal">Thermal</string>
