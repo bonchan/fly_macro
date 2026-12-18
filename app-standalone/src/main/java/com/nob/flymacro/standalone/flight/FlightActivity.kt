@@ -121,6 +121,9 @@ class FlightActivity : AppCompatActivity() {
         override fun onAvailableCameraUpdated(available: List<ComponentIndexType>) {
             runOnUiThread { if (!isDestroyed) cameras.onCamerasAvailable(available.mapNotNull { it.toCamera() }) }
         }
+
+        /** Not used, but the app crashes without it: the SDK on the controller has no default for this method. */
+        override fun onCameraStreamEnableUpdate(enabled: Map<ComponentIndexType, Boolean>) = Unit
     }
 
     private val networkListener = IDJINetworkStatusListener { available ->

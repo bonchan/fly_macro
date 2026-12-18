@@ -40,6 +40,8 @@ Package `com.nob.flymacro.standalone`:
   `DemoMode` refuses to start with a drone connected and ends when one connects.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
+- Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
+  so a missing one crashes the app (`AbstractMethodError`), and neither the compiler nor lint warns about it.
 
 ### Reading DJI's sample
 Under `SampleCode-V5/`:
