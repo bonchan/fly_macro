@@ -78,6 +78,10 @@ DJI asks for Java 17, but the app builds with Android Studio's Java 21, SDK incl
 
 The app is arm64 only, so it does not run on a PC emulator: test on the controller.
 
+In Android Studio, keep "Always install with package manager" ticked in Run > Edit Configurations > app-standalone,
+and do not use Apply Changes. On Android 11 and later (RC Plus 2), Studio otherwise patches the installed app instead of
+replacing it, which breaks DJI's unpacking: the app dies on start in `libSdkyclx_clx.so`. A normal install fixes it.
+
 To update DJI's SDK, change `djiMsdk` in `gradle/libs.versions.toml`. `enableJetifier`, which DJI's guide sets,
 is not needed: no dependency uses the old support libraries. The UI kit's newer Google libraries are there for that.
 
