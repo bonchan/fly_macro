@@ -14,6 +14,8 @@ appcompat = "1.7.0"
 material = "1.12.0"
 activityKtx = "1.10.1"
 constraintlayout = "2.2.1"
+rxandroid = "3.0.0"
+rxkotlin = "3.0.0"
 
 [libraries]
 dji-sdk-aircraft = { group = "com.dji", name = "dji-sdk-v5-aircraft", version.ref = "djiMsdk" }
@@ -26,9 +28,12 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+rxandroid = { group = "io.reactivex.rxjava3", name = "rxandroid", version.ref = "rxandroid" }
+rxkotlin = { group = "io.reactivex.rxjava3", name = "rxkotlin", version.ref = "rxkotlin" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 

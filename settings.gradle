@@ -25,4 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "FlyMacro"
 include ':app-standalone'
 include ':macro-core'
+include ':dji-uxsdk-5.17'
 
