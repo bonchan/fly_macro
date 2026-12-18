@@ -1,0 +1,92 @@
+# FlyMacro
+
+Android app that runs flight macros on DJI enterprise drones, to speed up manual power line
+inspection. Examples: cross over the line, turn 180 degrees and stop; hold the current stick
+position; follow a line from a KML. Later: scanning a wall in steps, and other uses.
+
+## Where things are
+
+| Folder | What it is |
+|---|---|
+| `macro-core/` | The shared logic. Pure Kotlin: no Android, no DJI. Tests run on the PC. |
+| `app-standalone/` | Standalone app for the M300, on DJI MSDK 5.17. Package `com.nob.flymacro.standalone`. |
+| `../dji-sdk/Mobile-SDK-Android-V5-5.17.0/` | DJI's repo at tag V5.17.0. Reference only: never edit it. |
+
+Planned, not created yet:
+- `dji-uxsdk-5.17/`: copy of DJI's UI kit (`SampleCode-V5/android-sdk-v5-uxsdk`), used by `app-standalone`.
+- `app-plugin/`: DJI Pilot plugin for the Matrice 4TD, on MSDK 5.21, with its own `dji-uxsdk-5.21/`.
+- `../dji-sdk/Mobile-SDK-Android-V5-5.21.0/`: needed then, because 5.17 has no plugin samples.
+
+### Reading macro-core
+Package `com.nob.flymacro.core`:
+- `drone/DroneState`: what a macro knows about the drone.
+- `drone/MoveCommand`: a speed request relative to the nose (forward, right, up, turn).
+- `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
+- `macro/Macro`: the pattern every macro follows. One class per macro (`CrossLine`, `HoldSticks`, ...).
+
+### Reading DJI's sample
+Under `SampleCode-V5/`:
+- `android-sdk-v5-as/`: the project to open in Android Studio. `dependencies.gradle` has the SDK versions,
+  `gradle.properties` has `AIRCRAFT_API_KEY`.
+- `android-sdk-v5-sample/src/main/java/dji/sampleV5/aircraft/`:
+  - `DJIAircraftApplication.kt`, `models/MSDKManagerVM.kt`: SDK start-up and registration
+  - `models/VirtualStickVM.kt`, `pages/VirtualStickFragment.kt`: stick control
+  - `pages/SimulatorFragment.kt`: simulator
+- `Docs/Android_API/` (repo root): offline API reference.
+
+## Rules
+- `macro-core` never imports Android or DJI classes. Each app translates between DJI and the core.
+- Build versions match DJI's 5.17 sample: Gradle 8.12, Android Gradle Plugin 8.7.0, Kotlin 2.1.0,
+  compileSdk and targetSdk 35, minSdk 24. Decline Android Studio's upgrade offers.
+- The M300's controller runs Android 7.1.2 (API 25), so avoid newer Java APIs such as `java.time`.
+  `macro-core` is compiled on the PC, so the build does not catch this there.
+- A package name is tied to its DJI app key: do not change it. Each app needs its own key.
+- Keep DJI keys out of git. They go in `local.properties`, which is already ignored, as `DJI_API_KEY`.
+- The user makes every commit. Give them the commit message; do not commit or push.
+- No Claude attribution in commit messages or pull requests (no `Co-Authored-By`, no "Generated with").
+  Credit goes in the Credits section below instead.
+
+## Build and test
+`java` is not on the PATH, so use the one inside Android Studio. In PowerShell:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat --parallel :macro-core:test :app-standalone:testDebugUnitTest :app-standalone:assembleDebug
+```
+
+DJI asks for Java 17. This project builds with Android Studio's Java 21; DJI's SDK has not been tried with it.
+
+## Hardware
+- M300 RTK with Smart Controller Enterprise: standalone app only, DJI's plugin does not support the M300.
+- Matrice 4TD: plugin needs MSDK 5.21 and Pilot 19.3. DJI lists the RC Plus 2 for it (user to confirm).
+  MSDK 5.17 also supports this drone, so the standalone app is the fallback.
+
+## DJI facts that shape the design
+- Stay on MSDK 5.17 for the M300: live streaming breaks on this controller in 5.18, and DJI recommends 5.17.
+  https://github.com/dji-sdk/Mobile-SDK-Android-V5/issues/789
+- M300 firmware never reports who has flight control or why it changed. The app must stop a macro itself
+  on the pause button or stick movement. https://github.com/dji-sdk/Mobile-SDK-Android-V5/issues/735
+- On the M300, stick control ends a waypoint mission and it cannot be resumed. So the first version uses
+  stick control for everything, KML included. https://github.com/dji-sdk/Mobile-SDK-Android-V5/issues/663
+- Obstacle avoidance during stick control needs velocity mode on every axis. DJI lists it for the M300, not
+  for the Matrice 4 series. Never rely on it to see wires.
+  https://developer.dji.com/api-reference-v5/android-api/Components/IVirtualStickManager/IVirtualStickManager.html
+- DJI recommends sending stick commands at 5 to 25 Hz. Its roll/pitch naming in velocity mode is confusing:
+  check the table in
+  https://developer.dji.com/doc/mobile-sdk-tutorial/en/Mobile-SDK/basic-introduction/basic-concepts/flight-controller.html
+
+## Status
+Done: modules, matching build versions, the core's basic types and their tests. `app-standalone` is still
+Android Studio's empty screen. No DJI code and no macros yet.
+
+Next: add MSDK 5.17 to `app-standalone` (DJI key, UI kit, start-up), then connect to the M300 with the
+propellers off and use DJI's simulator.
+
+Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
+whether moving the sticks or pressing pause really gives control back on the M300.
+
+Still to ask the user: camera, RTK or not, distance from the wires, whether to come back down to the same
+height after crossing, and whether the KML has real wire heights.
+
+## Credits
+Built by nob with help from Claude (Anthropic).
