@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hidden_settings"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".HiddenSettingsActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/hidden_settings"
+            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/demo_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/demo_mode"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:id="@+id/demo_explanation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:text="@string/demo_explanation" />
+
+        <TextView
+            android:id="@+id/controller_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            tools:text="Controller: DJI RC PLUS 2, with L and R buttons" />
+
+        <TextView
+            android:id="@+id/last_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/press_a_button" />
+    </LinearLayout>
+</ScrollView>

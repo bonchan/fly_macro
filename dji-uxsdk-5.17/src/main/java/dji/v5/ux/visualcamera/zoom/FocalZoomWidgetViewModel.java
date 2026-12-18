@@ -11,7 +11,6 @@ import dji.sdk.keyvalue.key.KeyTools;
 import dji.sdk.keyvalue.value.camera.ZoomRatiosRange;
 import dji.sdk.keyvalue.value.common.CameraLensType;
 import dji.sdk.keyvalue.value.common.ComponentIndexType;
-import dji.v5.manager.KeyManager;
 import dji.v5.ux.core.base.DJISDKModel;
 import dji.v5.ux.core.base.ICameraIndex;
 import dji.v5.ux.core.base.WidgetModel;
@@ -131,9 +130,10 @@ class FocalZoomWidgetViewModel extends WidgetModel implements ICameraIndex {
     private void sendFocusDistance(double value) {
         mSendFocusDistanceTime = SystemClock.uptimeMillis();
         if (lensType == CameraLensType.CAMERA_LENS_ZOOM) {
-            KeyManager.getInstance().setValue(cameraZoomRatiosKey, value, null);
+            // FlyMacro change: through djiSdkModel, so demo mode can answer.
+            addDisposable(djiSdkModel.setValue(cameraZoomRatiosKey, value).subscribe(() -> { }, error -> { }));
         } else if (lensType == CameraLensType.CAMERA_LENS_THERMAL) {
-            KeyManager.getInstance().setValue(thermalZoomRatiosKey, value, null);
+            addDisposable(djiSdkModel.setValue(thermalZoomRatiosKey, value).subscribe(() -> { }, error -> { }));
         }
     }
 }

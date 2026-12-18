@@ -4,7 +4,6 @@ import android.content.Context;
 import android.view.Gravity;
 
 import com.mapbox.mapboxsdk.Mapbox;
-import com.mapbox.mapboxsdk.WellKnownTileServer;
 import com.mapbox.mapboxsdk.maps.MapboxMapOptions;
 
 import androidx.annotation.NonNull;
@@ -33,7 +32,8 @@ public class MaplibreProvider extends MapProvider {
         final int mapType = mapkitOptions.getMapType();
         Mapkit.mapType(mapType);
         Mapkit.mapProvider(providerType);
-        Mapbox.getInstance(context.getApplicationContext(), Mapkit.getMapboxAccessToken(), WellKnownTileServer.Mapbox);
+        // FlyMacro change: no Mapbox account needed, see MaplibreStyle.
+        Mapbox.getInstance(context.getApplicationContext());
         MapboxMapOptions options = MapboxMapOptions.createFromAttributes(context);
         options.textureMode(true);
         options.attributionGravity(Gravity.BOTTOM | Gravity.RIGHT);

@@ -28,7 +28,6 @@ import androidx.annotation.Nullable;
 
 import dji.sdk.keyvalue.key.DJIKey;
 import dji.v5.common.utils.RxUtil;
-import dji.v5.manager.KeyManager;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.core.Single;
@@ -37,6 +36,23 @@ import io.reactivex.rxjava3.core.Single;
  * Encapsulates communication with SDK KeyManager for SDKKeys.
  */
 public class DJISDKModel {
+
+    // FlyMacro change: everything below goes through "source", so demo mode can answer for the drone.
+    private static final DroneSource REAL_DRONE = new RealDroneSource();
+    private static volatile DroneSource source = REAL_DRONE;
+
+    /**
+     * Chooses who answers for the drone. Set it before creating any widgets.
+     *
+     * @param newSource the demo drone, or null for the real one.
+     */
+    public static void setSource(@Nullable DroneSource newSource) {
+        source = newSource == null ? REAL_DRONE : newSource;
+    }
+
+    public static boolean isRealDrone() {
+        return source == REAL_DRONE;
+    }
 
     private DJISDKModel() {
     }
@@ -63,7 +79,7 @@ public class DJISDKModel {
      */
     @NonNull
     public <T> Flowable<T> addListener(@NonNull final DJIKey<T> key, @NonNull final Object listener) {
-        return RxUtil.addListener(key, listener);
+        return source.addListener(key, listener);
     }
 
     /**
@@ -75,7 +91,7 @@ public class DJISDKModel {
      */
     @NonNull
     public <T> Single<T> getValue(@NonNull final DJIKey<T> key) {
-        return RxUtil.getValue(key);
+        return source.getValue(key);
     }
 
     /**
@@ -87,7 +103,7 @@ public class DJISDKModel {
      */
     @Nullable
     public <T> T getCacheValue(@NonNull final DJIKey<T> key) {
-        return KeyManager.getInstance().getValue(key);
+        return source.getCacheValue(key);
     }
 
     /**
@@ -99,7 +115,7 @@ public class DJISDKModel {
      */
     @NonNull
     public <T> Completable setValue(@NonNull final DJIKey<T> key, @NonNull final T value) {
-        return RxUtil.setValue(key, value);
+        return source.setValue(key, value);
     }
 
     /**
@@ -112,7 +128,7 @@ public class DJISDKModel {
     @NonNull
     public <Param, Result> Completable performActionWithOutResult(@NonNull final DJIKey.ActionKey<Param, Result> key,
                                                                   final Param argument) {
-        return RxUtil.performActionWithOutResult(key, argument);
+        return source.performAction(key, argument);
     }
 
     @NonNull
@@ -127,7 +143,7 @@ public class DJISDKModel {
      * @return `true` if the key is supported.
      */
     public <T> boolean isKeySupported(DJIKey<T> key) {
-        return KeyManager.getInstance().isKeySupported(key);
+        return source.isKeySupported(key);
     }
 
 

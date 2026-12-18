@@ -108,7 +108,10 @@ class SystemStatusWidgetModel(
 
         preferencesManager?.setUpListener()
 
-        DeviceStatusManager.getInstance().addDJIDeviceStatusChangeListener(deviceStatusChangeListener)
+        // FlyMacro change: the real status is "disconnected" in demo mode.
+        if (DJISDKModel.isRealDrone()) {
+            DeviceStatusManager.getInstance().addDJIDeviceStatusChangeListener(deviceStatusChangeListener)
+        }
     }
 
     override fun inCleanup() {

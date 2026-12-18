@@ -112,13 +112,12 @@ class GpsSignalWidgetModel(
         rtkCenter.qxrtkManager.addNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.customRTKManager.addNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.cmccrtkManager.addNetworkRTKServiceInfoListener(networkServiceInfoListener)
-        FlightControllerKey.KeyGPSSignalLevel.create().listen(this) {
-            it?.let {
-                currentGpsSignalLevel = it
-                updateSignalLevel(it)
-            }
-        }
-        FlightControllerKey.KeyConnection.create().listen(this) {
+        // FlyMacro change: these two go through djiSdkModel, so demo mode can answer.
+        addDisposable(djiSdkModel.addListener(FlightControllerKey.KeyGPSSignalLevel.create(), this).subscribe {
+            currentGpsSignalLevel = it
+            updateSignalLevel(it)
+        })
+        addDisposable(djiSdkModel.addListener(FlightControllerKey.KeyConnection.create(), this).subscribe {
             //飞机断连则重置数据
             if (it == false) {
                 resetData()
@@ -127,7 +126,7 @@ class GpsSignalWidgetModel(
                 gpsSatelliteCountProcessor.onNext(0)
             }
 
-        }
+        })
         RTKStartServiceHelper.rtkModuleAvailable.subscribe {
             isRtkModuleAvailable = it
             updateRtkOverview()

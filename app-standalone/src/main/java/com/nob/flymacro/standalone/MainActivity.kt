@@ -1,25 +1,30 @@
 package com.nob.flymacro.standalone
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.DjiStatus
 import com.nob.flymacro.standalone.dji.Registration
+import com.nob.flymacro.standalone.flight.FlightActivity
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/** Shows whether DJI's SDK is registered and what is connected. */
+/** The first screen: shows whether DJI's SDK is registered and what is connected, and opens the flight screen. */
 class MainActivity : AppCompatActivity() {
 
     private val requestPermissions =
@@ -31,18 +36,20 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+        padForSystemBars(findViewById(R.id.main))
+
+        val taps = TapCounter(needed = 10, maxGapMs = 1000)
+        findViewById<View>(R.id.title).setOnClickListener {
+            if (taps.tap(SystemClock.elapsedRealtime())) startActivity(Intent(this, HiddenSettingsActivity::class.java))
         }
+        findViewById<View>(R.id.fly).setOnClickListener { startActivity(Intent(this, FlightActivity::class.java)) }
 
         if (savedInstanceState == null && !hasPermissions()) {
             requestPermissions.launch(neededPermissions)
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                DjiConnection.status.collect(::show)
+                DjiConnection.status.combine(DemoMode.drone) { status, _ -> status }.collect(::show)
             }
         }
     }
@@ -63,6 +70,11 @@ class MainActivity : AppCompatActivity() {
                 getString(if (hasPermissions()) R.string.permissions_granted else R.string.permissions_missing),
             ),
         ).joinToString("\n")
+
+        val demoIsOn = DemoMode.drone.value != null
+        findViewById<View>(R.id.demo_note).isVisible = demoIsOn
+        // DJI's SDK does not talk to the drone until the app is registered.
+        findViewById<View>(R.id.fly).isEnabled = demoIsOn || status.registration == Registration.Registered
     }
 
     private fun connectionText(connected: Boolean): String =

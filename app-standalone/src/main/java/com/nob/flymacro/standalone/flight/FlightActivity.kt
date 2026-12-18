@@ -1,0 +1,413 @@
+package com.nob.flymacro.standalone.flight
+
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.addCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.standalone.R
+import com.nob.flymacro.standalone.controller.SideButton
+import com.nob.flymacro.standalone.demo.DemoDrone
+import com.nob.flymacro.standalone.demo.DemoMode
+import com.nob.flymacro.standalone.demo.DemoVideoView
+import com.nob.flymacro.standalone.dji.djiType
+import com.nob.flymacro.standalone.dji.toCamera
+import dji.sdk.keyvalue.value.common.CameraLensType
+import dji.sdk.keyvalue.value.common.ComponentIndexType
+import dji.v5.common.utils.GeoidManager
+import dji.v5.manager.datacenter.MediaDataCenter
+import dji.v5.manager.interfaces.ICameraStreamManager
+import dji.v5.network.DJINetworkManager
+import dji.v5.network.IDJINetworkStatusListener
+import dji.v5.ux.accessory.RTKStartServiceHelper
+import dji.v5.ux.cameracore.widget.autoexposurelock.AutoExposureLockWidget
+import dji.v5.ux.cameracore.widget.cameracontrols.CameraControlsWidget
+import dji.v5.ux.cameracore.widget.focusexposureswitch.FocusExposureSwitchWidget
+import dji.v5.ux.cameracore.widget.focusmode.FocusModeWidget
+import dji.v5.ux.cameracore.widget.fpvinteraction.FPVInteractionWidget
+import dji.v5.ux.core.base.DJISDKModel
+import dji.v5.ux.core.base.ICameraIndex
+import dji.v5.ux.core.communication.DefaultGlobalPreferences
+import dji.v5.ux.core.communication.GlobalPreferenceKeys
+import dji.v5.ux.core.communication.GlobalPreferencesManager
+import dji.v5.ux.core.communication.ObservableInMemoryKeyedStore
+import dji.v5.ux.core.communication.UXKeys
+import dji.v5.ux.core.extension.toggleVisibility
+import dji.v5.ux.core.panel.systemstatus.SystemStatusListPanelWidget
+import dji.v5.ux.core.panel.topbar.TopBarPanelWidget
+import dji.v5.ux.core.util.CameraUtil
+import dji.v5.ux.core.util.UxSharedPreferencesUtil
+import dji.v5.ux.core.util.ViewUtil
+import dji.v5.ux.core.widget.fpv.FPVStreamSourceListener
+import dji.v5.ux.core.widget.fpv.FPVWidget
+import dji.v5.ux.core.widget.hsi.HorizontalSituationIndicatorWidget
+import dji.v5.ux.core.widget.hsi.PrimaryFlightDisplayWidget
+import dji.v5.ux.gimbal.GimbalFineTuneWidget
+import dji.v5.ux.map.MapWidget
+import dji.v5.ux.training.simulatorcontrol.SimulatorControlWidget
+import dji.v5.ux.visualcamera.CameraNDVIPanelWidget
+import dji.v5.ux.visualcamera.CameraVisiblePanelWidget
+import dji.v5.ux.visualcamera.zoom.FocalZoomWidget
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlinx.coroutines.launch
+
+/**
+ * The flight screen: video, map and DJI's widgets. Based on DefaultLayoutActivity in DJI's sample, with our own
+ * camera buttons, a map that swaps places with the video, the controller's side buttons, and demo mode.
+ */
+class FlightActivity : AppCompatActivity() {
+
+    /** The simulated drone this screen was opened with, or null for the real one. It never changes: see [onCreate]. */
+    private var demo: DemoDrone? = null
+
+    private val drawer by lazy { findViewById<DrawerLayout>(R.id.flight_root) }
+    private val topBar by lazy { findViewById<TopBarPanelWidget>(R.id.panel_top_bar) }
+    private val mainVideo by lazy { findViewById<FPVWidget>(R.id.widget_primary_fpv) }
+    private val smallVideo by lazy { findViewById<FPVWidget>(R.id.widget_secondary_fpv) }
+    private val touchFocus by lazy { findViewById<FPVInteractionWidget>(R.id.widget_fpv_interaction) }
+    private val mapHolder by lazy { findViewById<MapHolder>(R.id.map_holder) }
+    private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
+    private val centreMap by lazy { findViewById<Button>(R.id.centre_map) }
+    private val viewButtons by lazy { findViewById<LinearLayout>(R.id.view_buttons) }
+    private val situation by lazy { findViewById<HorizontalSituationIndicatorWidget>(R.id.widget_horizontal_situation_indicator) }
+    private val fpvDisplay by lazy { findViewById<PrimaryFlightDisplayWidget>(R.id.widget_fpv_flight_display_widget) }
+    private val gimbalTuning by lazy { findViewById<GimbalFineTuneWidget>(R.id.setting_menu_gimbal_fine_tune) }
+    private val colourBands by lazy { findViewById<CameraNDVIPanelWidget>(R.id.panel_ndvi_camera) }
+    private val warnings by lazy { findViewById<SystemStatusListPanelWidget>(R.id.widget_panel_system_status_list) }
+    private val simulator by lazy { findViewById<SimulatorControlWidget>(R.id.widget_simulator_control) }
+
+    /** Widgets that control the camera in the main video. */
+    private val cameraWidgets by lazy {
+        listOf<View>(
+            findViewById<CameraVisiblePanelWidget>(R.id.panel_visual_camera),
+            findViewById<AutoExposureLockWidget>(R.id.widget_auto_exposure_lock),
+            findViewById<FocusModeWidget>(R.id.widget_focus_mode),
+            findViewById<FocusExposureSwitchWidget>(R.id.widget_focus_exposure_switch),
+            findViewById<CameraControlsWidget>(R.id.widget_camera_controls),
+            findViewById<FocalZoomWidget>(R.id.widget_focal_zoom),
+        )
+    }
+
+    private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
+    private var lens = CameraLensType.UNKNOWN
+    private var mapIsLarge = false
+    private var mapFollowsDrone = true
+    private var resumed = CompositeDisposable()
+
+    private val hasSideButtons = SideButton.existOn(Build.MODEL)
+
+    private val cameraListener = object : ICameraStreamManager.AvailableCameraUpdatedListener {
+        override fun onAvailableCameraUpdated(available: List<ComponentIndexType>) {
+            runOnUiThread { if (!isDestroyed) cameras.onCamerasAvailable(available.mapNotNull { it.toCamera() }) }
+        }
+    }
+
+    private val networkListener = IDJINetworkStatusListener { available ->
+        if (available) RTKStartServiceHelper.startRtkService(false)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // DJI's widgets ask DJISDKModel for everything, so this decides whether they show the real drone or the demo.
+        // It only changes here, before any widget exists: a tap meant for the demo can never reach a real drone.
+        demo = DemoMode.drone.value
+        DJISDKModel.setSource(demo)
+
+        // DJI's settings panel cannot be rebuilt from saved state, so always start it clean. See onRestoreInstanceState.
+        super.onCreate(null)
+        prepareUiKit()
+        setContentView(R.layout.activity_flight)
+        window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        hideSystemBars()
+
+        findViewById<View>(R.id.demo_banner).isVisible = demo != null
+        mapIsLarge = savedInstanceState?.getBoolean(MAP_IS_LARGE) ?: false
+        setUpVideo()
+        setUpMap()
+        setUpPanels()
+        placeMapAndVideo()
+        refresh()
+
+        onBackPressedDispatcher.addCallback(this) {
+            when {
+                drawer.isDrawerOpen(GravityCompat.END) -> drawer.closeDrawers()
+                warnings.isVisible -> warnings.isVisible = false
+                simulator.isVisible -> simulator.isVisible = false
+                else -> finish()
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DemoMode.drone.collect { if (it !== demo) leaveDemo() }
+            }
+        }
+    }
+
+    /** A real drone connected, so start this screen again with the real one. */
+    private fun leaveDemo() {
+        Toast.makeText(this, R.string.demo_ended, Toast.LENGTH_LONG).show()
+        recreate()
+    }
+
+    private fun prepareUiKit() {
+        UxSharedPreferencesUtil.initialize(applicationContext)
+        GlobalPreferencesManager.initialize(DefaultGlobalPreferences(applicationContext))
+        GeoidManager.getInstance().init(applicationContext)
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, drawer).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun setUpVideo() {
+        // Keeps the small video in front of the large one.
+        smallVideo.setSurfaceViewZOrderMediaOverlay(true)
+        smallVideo.setOnClickListener { cameras.swap() }
+        mainVideo.setOnFPVStreamSourceListener(object : FPVStreamSourceListener {
+            override fun onStreamSourceUpdated(devicePosition: ComponentIndexType, lensType: CameraLensType) {
+                runOnUiThread {
+                    if (isDestroyed || lens == lensType) return@runOnUiThread
+                    lens = lensType
+                    refresh()
+                }
+            }
+        })
+
+        val demo = demo
+        if (demo == null) {
+            MediaDataCenter.getInstance().cameraStreamManager.addAvailableCameraUpdatedListener(cameraListener)
+        } else {
+            for (video in listOf(mainVideo, smallVideo)) {
+                // Right above the empty video, and below everything else.
+                val scene = DemoVideoView(this, demo) { video.widgetModel.getCameraIndex() }
+                video.addView(scene, 1, ConstraintLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }
+            cameras.onCamerasAvailable(DemoDrone.CAMERAS)
+        }
+        DJINetworkManager.getInstance().addNetworkStatusListener(networkListener)
+    }
+
+    private fun setUpMap() {
+        map.initMapLibreMap(applicationContext) { it.uiSettings?.setZoomControlsEnabled(false) }
+        map.onCreate(null)
+        mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
+        centreMap.setOnClickListener { followDrone(true) }
+        findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
+    }
+
+    private fun setUpPanels() {
+        topBar.settingWidget?.setOnClickListener { drawer.openDrawer(GravityCompat.END) }
+        topBar.systemStatusWidget?.setOnClickListener { warnings.toggleVisibility() }
+        topBar.simulatorIndicatorWidget?.setOnClickListener { simulator.toggleVisibility() }
+        findViewById<View>(R.id.fpv_gimbal_ok_btn).setOnClickListener { showGimbalTuning(false) }
+    }
+
+    private fun showGimbalTuning(show: Boolean) {
+        gimbalTuning.isVisible = show
+        situation.isVisible = !show
+    }
+
+    //region Map and video
+
+    private fun swapMap() {
+        mapIsLarge = !mapIsLarge
+        placeMapAndVideo()
+        refresh()
+    }
+
+    private fun placeMapAndVideo() {
+        val margin = resources.getDimensionPixelSize(R.dimen.flight_margin)
+        val small = FrameLayout.LayoutParams(
+            resources.getDimensionPixelSize(R.dimen.small_window_width),
+            resources.getDimensionPixelSize(R.dimen.small_window_height),
+            Gravity.BOTTOM or Gravity.END,
+        ).apply { setMargins(margin, margin, margin, margin) }
+        val large = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+
+        mapHolder.layoutParams = if (mapIsLarge) large else small
+        mainVideo.layoutParams = if (mapIsLarge) small else large
+        (if (mapIsLarge) mainVideo else mapHolder).bringToFront()
+        smallVideo.bringToFront()
+        followDrone(true)
+    }
+
+    private fun followDrone(follow: Boolean) {
+        mapFollowsDrone = follow
+        map.setMapCenterLock(if (follow) MapWidget.MapCenterLock.AIRCRAFT else MapWidget.MapCenterLock.NONE)
+        centreMap.isVisible = mapIsLarge && !follow
+    }
+
+    //endregion
+
+    /** Shows what fits the camera in the main video. */
+    private fun refresh() {
+        val camera = cameras.sources.main
+        val showsPayload = camera != null && !camera.isForFlying
+
+        smallVideo.isVisible = cameras.sources.small != null
+        cameraWidgets.forEach { it.isVisible = showsPayload && !mapIsLarge }
+        colourBands.isVisible = showsPayload && !mapIsLarge && CameraUtil.isSupportForNDVI(lens)
+        fpvDisplay.isVisible = camera != null && !showsPayload && !mapIsLarge
+        // DJI's name is misleading: "true" shows speed and height here. The FPV display has its own.
+        situation.setSimpleModeEnable(!fpvDisplay.isVisible)
+        touchFocus.isInteractionEnabled = showsPayload && !mapIsLarge
+
+        if (camera != null && showsPayload) {
+            (cameraWidgets + colourBands + touchFocus + situation).forEach {
+                (it as? ICameraIndex)?.updateIfNeeded(camera.djiType, lens)
+            }
+        }
+        refreshViewButtons()
+    }
+
+    /** Widgets restart when their camera is set, so only do it for a new one. */
+    private fun ICameraIndex.updateIfNeeded(camera: ComponentIndexType, lens: CameraLensType) {
+        val wanted = camera to lens
+        val view = this as View
+        if (view.getTag(R.id.shown_camera) == wanted) return
+        view.setTag(R.id.shown_camera, wanted)
+        updateCameraSource(camera, lens)
+    }
+
+    //region Buttons
+
+    /** A button on the left of the screen. [side] is the controller's own button that does the same. */
+    private class ViewAction(val name: String, val side: SideButton?, val run: () -> Unit)
+
+    /** The other cameras on L1 and L2, the map on L3. Any more cameras only get a button on screen. */
+    private fun viewActions(): List<ViewAction> {
+        val views = cameras.choices.mapIndexed { i, view ->
+            ViewAction(nameOf(view), listOf(SideButton.L1, SideButton.L2).getOrNull(i)) { showView(view) }
+        }
+        val map = getString(if (mapIsLarge) R.string.view_video else R.string.view_map)
+        return views.take(2) + ViewAction(map, SideButton.L3, ::swapMap) + views.drop(2)
+    }
+
+    private fun showView(view: CameraView) {
+        if (mapIsLarge) swapMap()
+        cameras.show(view)
+    }
+
+    private fun refreshViewButtons() {
+        val actions = viewActions()
+        while (viewButtons.childCount < actions.size) layoutInflater.inflate(R.layout.button_view, viewButtons)
+        for (i in 0 until viewButtons.childCount) {
+            val button = viewButtons.getChildAt(i) as Button
+            val action = actions.getOrNull(i)
+            button.isVisible = action != null
+            if (action == null) continue
+            button.text = if (hasSideButtons && action.side != null) {
+                getString(R.string.side_button, action.side.name, action.name)
+            } else {
+                action.name
+            }
+            button.setOnClickListener { action.run() }
+        }
+    }
+
+    /** R1, R2 and R3 do nothing yet: they are kept for the macros. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val side = SideButton.of(event.keyCode) ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            viewActions().find { it.side == side }?.run?.invoke()
+        }
+        return true
+    }
+
+    private fun nameOf(view: CameraView): String = getString(
+        when (view.lens) {
+            Lens.WIDE -> R.string.lens_wide
+            Lens.ZOOM -> R.string.lens_zoom
+            Lens.THERMAL -> R.string.lens_thermal
+            Lens.NDVI -> R.string.lens_ndvi
+            Lens.VISIBLE -> R.string.lens_visible
+            Lens.POINT_CLOUD -> R.string.lens_point_cloud
+            null -> when (view.camera) {
+                Camera.MAIN -> R.string.camera_main
+                Camera.RIGHT -> R.string.camera_right
+                Camera.TOP -> R.string.camera_top
+                else -> R.string.camera_other
+            }
+        },
+    )
+
+    //endregion
+
+    //region Lifecycle
+
+    override fun onResume() {
+        super.onResume()
+        map.onResume()
+        ViewUtil.setKeepScreen(this, true)
+        resumed = CompositeDisposable(
+            warnings.closeButtonPressed().observeOn(AndroidSchedulers.mainThread())
+                .subscribe { if (it) warnings.isVisible = false },
+            ObservableInMemoryKeyedStore.getInstance()
+                .addObserver(UXKeys.create(GlobalPreferenceKeys.GIMBAL_ADJUST_CLICKED))
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe {
+                    drawer.closeDrawers()
+                    showGimbalTuning(true)
+                },
+        )
+    }
+
+    override fun onPause() {
+        resumed.dispose()
+        map.onPause()
+        ViewUtil.setKeepScreen(this, false)
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(MAP_IS_LARGE, mapIsLarge)
+    }
+
+    /** Left empty on purpose: restoring the views would look for the settings panel's old pages and crash. */
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) = Unit
+
+    override fun onDestroy() {
+        MediaDataCenter.getInstance().cameraStreamManager.removeAvailableCameraUpdatedListener(cameraListener)
+        DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
+        cameras.stop()
+        map.onDestroy()
+        super.onDestroy()
+    }
+
+    //endregion
+
+    private companion object {
+        const val MAP_IS_LARGE = "mapIsLarge"
+        const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
+    }
+}

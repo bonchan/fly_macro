@@ -1,0 +1,398 @@
+package com.nob.flymacro.standalone.demo
+
+import android.util.Log
+import com.nob.flymacro.core.drone.DroneLimits
+import com.nob.flymacro.core.drone.MoveCommand
+import com.nob.flymacro.core.drone.SimulatedDrone
+import com.nob.flymacro.core.drone.SimulatedDrone.Phase
+import com.nob.flymacro.standalone.flight.Camera
+import dji.sdk.keyvalue.key.AirLinkKey
+import dji.sdk.keyvalue.key.BatteryKey
+import dji.sdk.keyvalue.key.CameraKey
+import dji.sdk.keyvalue.key.DJIActionKeyInfo
+import dji.sdk.keyvalue.key.DJIKey
+import dji.sdk.keyvalue.key.DJIKeyInfo
+import dji.sdk.keyvalue.key.FlightControllerKey
+import dji.sdk.keyvalue.key.GimbalKey
+import dji.sdk.keyvalue.key.KeyTools
+import dji.sdk.keyvalue.key.ProductKey
+import dji.sdk.keyvalue.key.RemoteControllerKey
+import dji.sdk.keyvalue.value.battery.BatteryOverviewValue
+import dji.sdk.keyvalue.value.camera.CameraMode
+import dji.sdk.keyvalue.value.camera.CameraShootPhotoMode
+import dji.sdk.keyvalue.value.camera.CameraStorageInfo
+import dji.sdk.keyvalue.value.camera.CameraStorageInfos
+import dji.sdk.keyvalue.value.camera.CameraStorageLocation
+import dji.sdk.keyvalue.value.camera.CameraType
+import dji.sdk.keyvalue.value.camera.CameraVideoStreamSourceType
+import dji.sdk.keyvalue.value.camera.SDCardLoadState
+import dji.sdk.keyvalue.value.camera.ZoomRatiosRange
+import dji.sdk.keyvalue.value.common.Attitude
+import dji.sdk.keyvalue.value.common.ComponentIndexType
+import dji.sdk.keyvalue.value.common.DoubleMinMax
+import dji.sdk.keyvalue.value.common.LocationCoordinate2D
+import dji.sdk.keyvalue.value.common.LocationCoordinate3D
+import dji.sdk.keyvalue.value.common.Velocity3D
+import dji.sdk.keyvalue.value.flightcontroller.FCFlightMode
+import dji.sdk.keyvalue.value.flightcontroller.GPSSignalLevel
+import dji.sdk.keyvalue.value.flightcontroller.LowBatteryRTHInfo
+import dji.sdk.keyvalue.value.flightcontroller.LowBatteryRTHState
+import dji.sdk.keyvalue.value.gimbal.GimbalAttitudeRange
+import dji.sdk.keyvalue.value.product.ProductType
+import dji.v5.ux.core.base.DroneSource
+import io.reactivex.rxjava3.core.Completable
+import io.reactivex.rxjava3.core.Flowable
+import io.reactivex.rxjava3.core.Single
+import io.reactivex.rxjava3.processors.BehaviorProcessor
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** What the demo video needs to draw. Metres from home, degrees. */
+data class DemoCamera(
+    val northM: Double = 0.0,
+    val eastM: Double = 0.0,
+    val heightM: Double = 0.0,
+    val headingDeg: Double = 0.0,
+    val pitchDeg: Double = 0.0,
+    val lens: CameraVideoStreamSourceType = CameraVideoStreamSourceType.WIDE_CAMERA,
+    val zoom: Double = 1.0,
+)
+
+/**
+ * A pretend M300 with a Zenmuse H20T. DJI's widgets ask it instead of DJI's SDK while demo mode is on,
+ * and nothing they send to it reaches a real drone.
+ */
+class DemoDrone : DroneSource {
+    private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
+    private val flight = SimulatedDrone(HOME_LATITUDE, HOME_LONGITUDE, limits)
+
+    /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
+    private val values = ConcurrentHashMap<String, BehaviorProcessor<Any>>()
+    private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "demo-drone").apply { isDaemon = true } }
+
+    private var sticks: StickSource? = null
+    private var gimbalPitchDeg = -10.0
+    private var battery = 96.0
+    private var flightTimeMs = 0L
+    private var recordingMs = 0L
+
+    @Volatile
+    var camera = DemoCamera()
+        private set
+
+    /** Call once. */
+    fun start(sticks: StickSource) {
+        this.sticks = sticks
+        thread.execute { logErrors(::publishFixedValues) }
+        thread.scheduleWithFixedDelay({ logErrors { step(sticks) } }, 0, STEP_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** Without this, an error would stop the demo drone without a trace. */
+    private fun logErrors(run: () -> Unit) {
+        try {
+            run()
+        } catch (e: Exception) {
+            Log.e(TAG, "The demo drone failed", e)
+        }
+    }
+
+    /** Afterwards the last values stay readable, but nothing moves. */
+    fun stop() {
+        thread.shutdownNow()
+        sticks?.stop()
+    }
+
+    //region What the widgets ask
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any> addListener(key: DJIKey<T>, listener: Any): Flowable<T> =
+        valueOf(key).onBackpressureLatest() as Flowable<T>
+
+    override fun <T : Any> getValue(key: DJIKey<T>): Single<T> =
+        getCacheValue(key)?.let { Single.just(it) } ?: Single.error(NotInDemo(key))
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any> getCacheValue(key: DJIKey<T>): T? = valueOf(key).value as T?
+
+    override fun <T : Any> setValue(key: DJIKey<T>, value: T): Completable = onThread {
+        if (nameOf(key) == nameOf(KeyTools.createKey(FlightControllerKey.KeyGoHomeHeight))) {
+            flight.returnHeightM = (value as Int).toDouble()
+        }
+        publish(key, value)
+    }
+
+    override fun <P : Any, R : Any> performAction(key: DJIKey.ActionKey<P, R>, argument: P?): Completable {
+        val action = actions[nameOf(key)] ?: return Completable.error(NotInDemo(key))
+        return onThread(action)
+    }
+
+    override fun <T : Any> isKeySupported(key: DJIKey<T>): Boolean = valueOf(key).hasValue() || nameOf(key) in actions
+
+    private val actions: Map<String, () -> Unit> = mapOf(
+        action(FlightControllerKey.KeyStartTakeoff) { flight.takeOff() },
+        action(FlightControllerKey.KeyStartAutoLanding) { flight.land() },
+        action(FlightControllerKey.KeyStopAutoLanding) { flight.cancel() },
+        action(FlightControllerKey.KeyStartGoHome) { flight.returnHome() },
+        action(FlightControllerKey.KeyStopGoHome) { flight.cancel() },
+        action(CameraKey.KeyStartShootPhoto) {
+            publish(CameraKey.KeyIsShootingPhoto, true)
+            thread.schedule({ publish(CameraKey.KeyIsShootingPhoto, false) }, PHOTO_MS, TimeUnit.MILLISECONDS)
+        },
+        action(CameraKey.KeyStopShootPhoto) { publish(CameraKey.KeyIsShootingPhoto, false) },
+        action(CameraKey.KeyStartRecord) {
+            recordingMs = 0
+            publish(CameraKey.KeyRecordingTime, 0)
+            publish(CameraKey.KeyIsRecording, true)
+        },
+        action(CameraKey.KeyStopRecord) { publish(CameraKey.KeyIsRecording, false) },
+    )
+
+    //endregion
+
+    //region What the drone reports
+
+    private fun publishFixedValues() {
+        publish(ProductKey.KeyProductType, ProductType.M300_RTK)
+        publish(ProductKey.KeyConnection, true)
+        publish(FlightControllerKey.KeyConnection, true)
+        publish(AirLinkKey.KeyConnection, true)
+        publish(RemoteControllerKey.KeyConnection, true)
+
+        publish(FlightControllerKey.KeyHomeLocation, LocationCoordinate2D(HOME_LATITUDE, HOME_LONGITUDE))
+        publish(FlightControllerKey.KeyTakeoffLocationAltitude, 0.0)
+        publish(FlightControllerKey.KeyGoHomeHeight, flight.returnHeightM.toInt())
+        publish(FlightControllerKey.KeyHeightLimit, 120)
+        publish(FlightControllerKey.KeyGPSSatelliteCount, 18)
+        publish(FlightControllerKey.KeyGPSSignalLevel, GPSSignalLevel.LEVEL_5)
+        publish(FlightControllerKey.KeyLowBatteryWarningThreshold, 30)
+        publish(FlightControllerKey.KeySeriousLowBatteryWarningThreshold, 15)
+        publish(AirLinkKey.KeyUpLinkQuality, 100)
+        publish(AirLinkKey.KeyDownLinkQuality, 100)
+        publish(AirLinkKey.KeyLinkSignalQuality, 100)
+
+        publish(GimbalKey.KeyConnection, true)
+        publish(GimbalKey.KeyYawRelativeToAircraftHeading, 0.0)
+        publish(
+            GimbalKey.KeyGimbalAttitudeRange,
+            GimbalAttitudeRange(DoubleMinMax(0.0, 0.0), DoubleMinMax(-90.0, 30.0), DoubleMinMax(-30.0, 30.0)),
+        )
+
+        publish(CameraKey.KeyConnection, true)
+        publish(CameraKey.KeyCameraType, CameraType.ZENMUSE_H20T)
+        publish(CameraKey.KeyCameraVideoStreamSourceRange, ArrayList(LENSES))
+        publish(CameraKey.KeyCameraVideoStreamSource, CameraVideoStreamSourceType.WIDE_CAMERA)
+        publish(CameraKey.KeyCameraMode, CameraMode.PHOTO_NORMAL)
+        publish(CameraKey.KeyShootPhotoMode, CameraShootPhotoMode.NORMAL)
+        publish(CameraKey.KeyIsShootingPhoto, false)
+        publish(CameraKey.KeyIsRecording, false)
+        publish(CameraKey.KeyRecordingTime, 0)
+        publish(CameraKey.KeyCameraZoomRatiosRange, ZoomRange(2, 5, 10, 20, 40, 80, 160, 200))
+        publish(CameraKey.KeyCameraZoomRatios, 5.0)
+        publish(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
+        publish(CameraKey.KeyThermalZoomRatios, 1.0)
+        publish(CameraKey.KeySDCardAvailablePhotoCount, 999)
+        publish(
+            CameraKey.KeyCameraStorageInfos,
+            CameraStorageInfos(
+                CameraStorageLocation.SDCARD,
+                listOf(CameraStorageInfo(64_000, 48_000, CameraStorageLocation.SDCARD, SDCardLoadState.INSERTED, 999, 3600)),
+            ),
+        )
+    }
+
+    /** Moves the camera on every step, and reports the rest at about the rate of a real drone. */
+    private fun step(sticks: StickSource) {
+        flight.step(sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
+        moveCamera(sticks.dial)
+        steps++
+        if (steps % STEPS_PER_REPORT == 0) report(STEP_MS * STEPS_PER_REPORT)
+    }
+
+    private var steps = 0
+    private var speedReported = MoveCommand.HOVER
+
+    private fun report(elapsedMs: Long) {
+        val state = flight.state
+        val before = speedReported
+        val speed = flight.velocity
+        speedReported = speed
+        val flying = flight.phase != Phase.ON_GROUND
+
+        publish(FlightControllerKey.KeyAircraftLocation, LocationCoordinate2D(state.latitude, state.longitude))
+        publish(
+            FlightControllerKey.KeyAircraftLocation3D,
+            LocationCoordinate3D(state.latitude, state.longitude, state.heightM),
+        )
+        publish(FlightControllerKey.KeyAltitude, state.heightM)
+
+        // DJI reports speed as north, east and down, and headings from -180 to 180.
+        val heading = Math.toRadians(state.headingDeg)
+        publish(
+            FlightControllerKey.KeyAircraftVelocity,
+            Velocity3D(
+                speed.forwardMps * cos(heading) - speed.rightMps * sin(heading),
+                speed.forwardMps * sin(heading) + speed.rightMps * cos(heading),
+                -speed.upMps,
+            ),
+        )
+        val yaw = if (state.headingDeg > 180) state.headingDeg - 360 else state.headingDeg
+        publish(FlightControllerKey.KeyCompassHeading, yaw)
+        val perSecond = 1000.0 / elapsedMs
+        publish(
+            FlightControllerKey.KeyAircraftAttitude,
+            Attitude(
+                -(speed.forwardMps + (speed.forwardMps - before.forwardMps) * perSecond),
+                speed.rightMps + (speed.rightMps - before.rightMps) * perSecond,
+                yaw,
+            ),
+        )
+
+        publish(FlightControllerKey.KeyAreMotorsOn, flying)
+        publish(FlightControllerKey.KeyIsFlying, flying)
+        publish(FlightControllerKey.KeyIsInLandingMode, flight.phase == Phase.LANDING)
+        publish(FlightControllerKey.KeyFCFlightMode, flight.phase.toDjiMode())
+        publish(FlightControllerKey.KeyFlightModeString, flight.phase.toText())
+
+        publish(GimbalKey.KeyGimbalAttitude, Attitude(gimbalPitchDeg, 0.0, yaw))
+        if (read(CameraKey.KeyIsRecording) == true) {
+            recordingMs += elapsedMs
+            publish(CameraKey.KeyRecordingTime, (recordingMs / 1000).toInt())
+        }
+        reportBattery(flying, elapsedMs)
+    }
+
+    private var batteryReported = -1
+
+    private fun reportBattery(flying: Boolean, elapsedMs: Long) {
+        if (flying) {
+            flightTimeMs += elapsedMs
+            battery = (battery - elapsedMs / BATTERY_MS_PER_PERCENT).coerceAtLeast(0.0)
+        }
+        val percent = battery.roundToInt()
+        val cells = ArrayList(List(12) { 3600 + 7 * percent })
+        for (side in listOf(ComponentIndexType.LEFT_OR_MAIN, ComponentIndexType.RIGHT)) {
+            publish(BatteryKey.KeyConnection, true, side)
+            publish(BatteryKey.KeyChargeRemainingInPercent, percent, side)
+            publish(BatteryKey.KeyCellVoltages, cells, side)
+        }
+        publish(BatteryKey.KeyChargeRemainingInPercent, percent, ComponentIndexType.AGGREGATION)
+        publish(BatteryKey.KeyNumberOfConnectedBatteries, 2, ComponentIndexType.AGGREGATION)
+        if (batteryReported != percent) {
+            batteryReported = percent
+            publish(
+                BatteryKey.KeyBatteryOverviews,
+                ArrayList(List(2) { BatteryOverviewValue(it, true, percent, cells.sum(), 0) }),
+                ComponentIndexType.AGGREGATION,
+            )
+        }
+
+        val secondsHome = (flight.distanceHomeM / limits.maxHorizontalMps + flight.heightM).toInt()
+        val percentHome = 10 + secondsHome / 20
+        publish(FlightControllerKey.KeyBatteryPercentNeededToGoHome, percentHome)
+        publish(FlightControllerKey.KeyFlightTimeInSeconds, (flightTimeMs / 1000).toInt())
+        publish(
+            FlightControllerKey.KeyLowBatteryRTHInfo,
+            LowBatteryRTHInfo(
+                percentHome, 8, 5000.0, 0, (battery * BATTERY_MS_PER_PERCENT / 1000).toInt(),
+                secondsHome, flight.heightM.toInt(), LowBatteryRTHState.IDLE,
+            ),
+        )
+    }
+
+    private fun moveCamera(dial: Double) {
+        gimbalPitchDeg = (gimbalPitchDeg + dial * GIMBAL_DEG_PER_SEC * STEP_MS / 1000).coerceIn(-90.0, 30.0)
+        val lens = read(CameraKey.KeyCameraVideoStreamSource) ?: CameraVideoStreamSourceType.WIDE_CAMERA
+        camera = DemoCamera(
+            northM = flight.northM,
+            eastM = flight.eastM,
+            heightM = flight.heightM,
+            headingDeg = flight.headingDeg,
+            pitchDeg = gimbalPitchDeg,
+            lens = lens,
+            zoom = when (lens) {
+                CameraVideoStreamSourceType.ZOOM_CAMERA -> read(CameraKey.KeyCameraZoomRatios)
+                CameraVideoStreamSourceType.INFRARED_CAMERA -> read(CameraKey.KeyThermalZoomRatios)
+                else -> null
+            } ?: 1.0,
+        )
+    }
+
+    private fun Phase.toDjiMode(): FCFlightMode = when (this) {
+        Phase.ON_GROUND, Phase.FLYING -> FCFlightMode.GPS_ATTI
+        Phase.TAKING_OFF -> FCFlightMode.AUTO_TAKE_OFF
+        Phase.RETURNING_HOME -> FCFlightMode.GO_HOME
+        Phase.LANDING -> FCFlightMode.AUTO_LANDING
+    }
+
+    private fun Phase.toText(): String = when (this) {
+        Phase.ON_GROUND, Phase.FLYING -> "GPS"
+        Phase.TAKING_OFF -> "Takeoff"
+        Phase.RETURNING_HOME -> "RTH"
+        Phase.LANDING -> "Landing"
+    }
+
+    //endregion
+
+    private fun <T : Any> publish(info: DJIKeyInfo<T>, value: T, component: ComponentIndexType = ComponentIndexType.LEFT_OR_MAIN) =
+        publish(KeyTools.createKey(info, component), value)
+
+    private fun publish(key: DJIKey<*>, value: Any) {
+        val target = valueOf(key)
+        if (target.value != value) target.onNext(value)
+    }
+
+    private fun <T : Any> read(info: DJIKeyInfo<T>): T? = getCacheValue(KeyTools.createKey(info))
+
+    private fun valueOf(key: DJIKey<*>): BehaviorProcessor<Any> =
+        values.getOrPut(nameOf(key)) { BehaviorProcessor.create() }
+
+    private fun action(info: DJIActionKeyInfo<*, *>, run: () -> Unit) = nameOf(KeyTools.createKey(info)) to run
+
+    /** DJI's keys also carry a lens, which this drone ignores. */
+    private fun nameOf(key: DJIKey<*>) = "${key.componentType}/${key.componentIndex}/${key.keyIdentifier}"
+
+    private fun onThread(run: () -> Unit): Completable = Completable.create { result ->
+        try {
+            thread.execute {
+                run()
+                result.onComplete()
+            }
+        } catch (e: RejectedExecutionException) {
+            result.tryOnError(e)
+        }
+    }
+
+    private class NotInDemo(key: DJIKey<*>) : Exception("${key.keyIdentifier} does not exist in demo mode")
+
+    /** DJI's own class has no way to set its values. */
+    private class ZoomRange(private vararg val gears: Int) : ZoomRatiosRange() {
+        override fun isContinuous() = true
+        override fun getGears() = gears
+    }
+
+    companion object {
+        /** The cameras the demo drone announces. */
+        val CAMERAS = listOf(Camera.MAIN, Camera.FPV)
+
+        private val LENSES = listOf(
+            CameraVideoStreamSourceType.WIDE_CAMERA,
+            CameraVideoStreamSourceType.ZOOM_CAMERA,
+            CameraVideoStreamSourceType.INFRARED_CAMERA,
+        )
+
+        // A public park in Madrid, Casa de Campo: open ground that is easy to recognise on the map.
+        private const val HOME_LATITUDE = 40.4230
+        private const val HOME_LONGITUDE = -3.7530
+        private const val TAG = "DemoDrone"
+        private const val STEP_MS = 50L
+        private const val STEPS_PER_REPORT = 2
+        private const val PHOTO_MS = 700L
+        private const val GIMBAL_DEG_PER_SEC = 40.0
+        private const val BATTERY_MS_PER_PERCENT = 25_000.0
+    }
+}

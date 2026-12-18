@@ -2,7 +2,10 @@ package com.nob.flymacro.standalone
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
+import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
+import io.reactivex.rxjava3.plugins.RxJavaPlugins
 
 class FlyMacroApp : Application() {
 
@@ -14,6 +17,9 @@ class FlyMacroApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // DJI's widgets do not handle every error, and by default one of those closes the app, even in mid-flight.
+        RxJavaPlugins.setErrorHandler { Log.w("FlyMacroApp", "Error nobody handled", it) }
         DjiConnection.start(this)
+        DemoMode.start()
     }
 }

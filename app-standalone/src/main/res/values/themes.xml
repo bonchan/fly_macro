@@ -6,4 +6,10 @@
     </style>
 
     <style name="Theme.FlyMacro" parent="Base.Theme.FlyMacro" />
+
+    <!-- The theme DJI's widgets are made for. -->
+    <style name="Theme.FlyMacro.Flight" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
 </resources>

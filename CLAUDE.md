@@ -10,10 +10,10 @@ position; follow a line from a KML. Later: scanning a wall in steps, and other u
 |---|---|
 | `macro-core/` | The shared logic. Pure Kotlin: no Android, no DJI. Tests run on the PC. |
 | `app-standalone/` | Standalone app for the M300, on DJI MSDK 5.17. Package `com.nob.flymacro.standalone`. |
+| `dji-uxsdk-5.17/` | Copy of DJI's UI kit: widgets, map and settings pages. Its `README.md` lists our few changes. |
 | `../dji-sdk/Mobile-SDK-Android-V5-5.17.0/` | DJI's repo at tag V5.17.0. Reference only: never edit it. |
 
 Planned, not created yet:
-- `dji-uxsdk-5.17/`: copy of DJI's UI kit (`SampleCode-V5/android-sdk-v5-uxsdk`), used by `app-standalone`.
 - `app-plugin/`: DJI Pilot plugin for the Matrice 4TD, on MSDK 5.21, with its own `dji-uxsdk-5.21/`.
 - `../dji-sdk/Mobile-SDK-Android-V5-5.21.0/`: needed then, because 5.17 has no plugin samples.
 
@@ -22,14 +22,24 @@ Package `com.nob.flymacro.core`:
 - `drone/DroneState`: what a macro knows about the drone.
 - `drone/MoveCommand`: a speed request relative to the nose (forward, right, up, turn).
 - `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
+- `drone/Sticks`: stick positions, and what they mean in each stick mode.
+- `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
 - `macro/Macro`: the pattern every macro follows. One class per macro (`CrossLine`, `HoldSticks`, ...).
 
 ### Reading app-standalone
 Package `com.nob.flymacro.standalone`:
 - `FlyMacroApp`: unpacks DJI's SDK, then starts it. The order matters.
+- `MainActivity`: first screen, with the connection status and the Fly button. Ten taps on the title open
+  `HiddenSettingsActivity` (demo mode, and the name of the last controller button pressed).
 - `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`.
-- `MainActivity`: a status screen showing that state.
-- DJI code stays in the `dji` package; only `FlyMacroApp`'s unpacking call is outside it.
+- `flight/FlightActivity`: the flight screen, based on DJI's `DefaultLayoutActivity`. `CameraViews` decides what the
+  camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
+- `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
+  R1 to R3 are kept for macros. The Smart Controller Enterprise has none, so everything also has a button on screen.
+- `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
+  `DemoMode` refuses to start with a drone connected and ends when one connects.
+- DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
+  them: see `CameraViews`, with `dji/DjiCameras` translating.
 
 ### Reading DJI's sample
 Under `SampleCode-V5/`:
@@ -49,7 +59,8 @@ Under `SampleCode-V5/`:
   `macro-core` is compiled on the PC, so the build does not catch this there.
 - A package name is tied to its DJI app key: do not change it. Each app needs its own key.
 - Keep DJI keys out of git. They go in `local.properties`, which is already ignored, as `DJI_API_KEY`.
-- The user makes every commit. Give them the commit message; do not commit or push.
+- Git: Claude creates the branches, commits, merges and pushes, with the git user already set in this folder.
+  Work on a feature branch. Ask the user to install the app and test it; merge into `main` only after their OK.
 - No Claude attribution in commit messages or pull requests (no `Co-Authored-By`, no "Generated with").
   Credit goes in the Credits section below instead.
 
@@ -66,11 +77,11 @@ DJI asks for Java 17, but the app builds with Android Studio's Java 21, SDK incl
 The app is arm64 only, so it does not run on a PC emulator: test on the controller.
 
 To update DJI's SDK, change `djiMsdk` in `gradle/libs.versions.toml`. `enableJetifier`, which DJI's guide sets,
-is not needed: no dependency uses the old support libraries (checked with `checkJetifier`).
+is not needed: no dependency uses the old support libraries. The UI kit's newer Google libraries are there for that.
 
 ## Hardware
 - M300 RTK with Smart Controller Enterprise: standalone app only, DJI's plugin does not support the M300.
-- Matrice 4TD: plugin needs MSDK 5.21 and Pilot 19.3. DJI lists the RC Plus 2 for it (user to confirm).
+- Matrice 4TD: plugin needs MSDK 5.21 and Pilot 19.3. Its controller is the RC Plus 2.
   MSDK 5.17 also supports this drone, so the standalone app is the fallback.
 
 ## DJI facts that shape the design
@@ -88,12 +99,15 @@ is not needed: no dependency uses the old support libraries (checked with `check
   https://developer.dji.com/doc/mobile-sdk-tutorial/en/Mobile-SDK/basic-introduction/basic-concepts/flight-controller.html
 
 ## Status
-Done: modules, matching build versions, the core's basic types and their tests. MSDK 5.17 is in
-`app-standalone`, with start-up, registration and a status screen. It builds, but has not run on the
-controller yet. No macros and no stick control yet.
+Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
+buttons), the L/R buttons, hidden settings and demo mode. Not flown or tried with a real drone yet. No macros and no
+stick control yet.
 
-Next: run it on the controller and check that it registers and sees the M300 (propellers off). Then add
-DJI's UI kit (video and map), then stick control in DJI's simulator.
+Next: the first macro, tried in demo mode. Then DJI's simulator with a real drone, propellers off.
+
+Known limits of the flight screen:
+- The map needs internet, except for places already seen. It has no satellite images yet.
+- DJI's kit has no gallery, waypoint planning, laser rangefinder or thermal palettes, unlike DJI Pilot.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.

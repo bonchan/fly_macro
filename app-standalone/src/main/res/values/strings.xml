@@ -1,12 +1,14 @@
 <resources>
     <string name="app_name">FlyMacro</string>
 
+    <!-- First screen -->
+    <string name="fly">Fly</string>
+    <string name="demo_note">Demo mode is on: the drone is simulated</string>
     <string name="status_registration">DJI registration: %1$s</string>
     <string name="status_controller">Remote controller: %1$s</string>
     <string name="status_drone">Drone: %1$s</string>
     <string name="status_model">Model: %1$s</string>
     <string name="status_permissions">Permissions: %1$s</string>
-
     <string name="registration_starting">starting…</string>
     <string name="registration_done">registered</string>
     <string name="registration_failed">failed (%1$s)</string>
@@ -15,4 +17,35 @@
     <string name="unknown">unknown</string>
     <string name="permissions_granted">granted</string>
     <string name="permissions_missing">missing location or storage</string>
+
+    <!-- Hidden settings -->
+    <string name="hidden_settings">Hidden settings</string>
+    <string name="demo_mode">Demo mode</string>
+    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It ends by itself when a real drone connects.</string>
+    <string name="demo_not_available">Not available while a real drone is connected.</string>
+    <string name="controller_model">Controller: %1$s, %2$s</string>
+    <string name="side_buttons_yes">with L and R buttons</string>
+    <string name="side_buttons_no">without L and R buttons</string>
+    <string name="press_a_button">Press any button on the controller to see its name here.</string>
+    <string name="last_button">Last button: %1$s (%2$s)</string>
+    <string name="other_button">other</string>
+
+    <!-- Flight screen -->
+    <string name="demo_banner">DEMO · simulated drone</string>
+    <string name="demo_ended">A real drone connected: demo mode ended</string>
+    <string name="side_button">%1$s  %2$s</string>
+    <string name="view_map">Map</string>
+    <string name="view_video">Video</string>
+    <string name="swap_map">Swap map and video</string>
+    <string name="centre_map">Centre on drone</string>
+    <string name="lens_wide">Wide</string>
+    <string name="lens_zoom">Zoom</string>
+    <string name="lens_thermal">Thermal</string>
+    <string name="lens_ndvi">NDVI</string>
+    <string name="lens_visible">Visible</string>
+    <string name="lens_point_cloud">Point cloud</string>
+    <string name="camera_main">Main camera</string>
+    <string name="camera_right">Right camera</string>
+    <string name="camera_top">Top camera</string>
+    <string name="camera_other">Other camera</string>
 </resources>
