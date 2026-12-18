@@ -74,6 +74,9 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 .\gradlew.bat --parallel :macro-core:test :app-standalone:testDebugUnitTest :app-standalone:assembleDebug
 ```
 
+`local.properties` can also set `START_LATITUDE` and `START_LONGITUDE`: where demo mode and DJI's simulator start.
+Without them it is Neuquén capital.
+
 DJI asks for Java 17, but the app builds with Android Studio's Java 21, SDK included.
 
 The app is arm64 only, so it does not run on a PC emulator: test on the controller.
@@ -100,6 +103,8 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 - Obstacle avoidance during stick control needs velocity mode on every axis. DJI lists it for the M300, not
   for the Matrice 4 series. Never rely on it to see wires.
   https://developer.dji.com/api-reference-v5/android-api/Components/IVirtualStickManager/IVirtualStickManager.html
+- DJI's simulator runs inside a real drone. Without one, use demo mode. DJI already reports a connected product with
+  only the controller on, so check `DjiConnection.status.droneConnected` instead.
 - DJI recommends sending stick commands at 5 to 25 Hz. Its roll/pitch naming in velocity mode is confusing:
   check the table in
   https://developer.dji.com/doc/mobile-sdk-tutorial/en/Mobile-SDK/basic-introduction/basic-concepts/flight-controller.html

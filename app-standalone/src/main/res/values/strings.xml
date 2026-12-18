@@ -32,6 +32,7 @@
 
     <!-- Flight screen -->
     <string name="demo_banner">DEMO · simulated drone</string>
+    <string name="simulator_needs_drone">DJI\'s simulator needs a real drone connected. Without one, use demo mode.</string>
     <string name="demo_ended">A real drone connected: demo mode ended</string>
     <string name="side_button">%1$s  %2$s</string>
     <string name="view_map">Map</string>

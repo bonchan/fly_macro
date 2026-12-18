@@ -5,6 +5,7 @@ import com.nob.flymacro.core.drone.DroneLimits
 import com.nob.flymacro.core.drone.MoveCommand
 import com.nob.flymacro.core.drone.SimulatedDrone
 import com.nob.flymacro.core.drone.SimulatedDrone.Phase
+import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.flight.Camera
 import dji.sdk.keyvalue.key.AirLinkKey
 import dji.sdk.keyvalue.key.BatteryKey
@@ -69,7 +70,7 @@ data class DemoCamera(
  */
 class DemoDrone : DroneSource {
     private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
-    private val flight = SimulatedDrone(HOME_LATITUDE, HOME_LONGITUDE, limits)
+    private val flight = SimulatedDrone(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE, limits)
 
     /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
     private val values = ConcurrentHashMap<String, BehaviorProcessor<Any>>()
@@ -163,7 +164,8 @@ class DemoDrone : DroneSource {
         publish(AirLinkKey.KeyConnection, true)
         publish(RemoteControllerKey.KeyConnection, true)
 
-        publish(FlightControllerKey.KeyHomeLocation, LocationCoordinate2D(HOME_LATITUDE, HOME_LONGITUDE))
+        val home = LocationCoordinate2D(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
+        publish(FlightControllerKey.KeyHomeLocation, home)
         publish(FlightControllerKey.KeyTakeoffLocationAltitude, 0.0)
         publish(FlightControllerKey.KeyGoHomeHeight, flight.returnHeightM.toInt())
         publish(FlightControllerKey.KeyHeightLimit, 120)
@@ -385,9 +387,6 @@ class DemoDrone : DroneSource {
             CameraVideoStreamSourceType.INFRARED_CAMERA,
         )
 
-        // A public park in Madrid, Casa de Campo: open ground that is easy to recognise on the map.
-        private const val HOME_LATITUDE = 40.4230
-        private const val HOME_LONGITUDE = -3.7530
         private const val TAG = "DemoDrone"
         private const val STEP_MS = 50L
         private const val STEPS_PER_REPORT = 2

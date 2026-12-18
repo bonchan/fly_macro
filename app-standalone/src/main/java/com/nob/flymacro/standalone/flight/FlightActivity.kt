@@ -1,14 +1,19 @@
 package com.nob.flymacro.standalone.flight
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -25,11 +30,13 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.demo.DemoVideoView
+import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.toCamera
 import dji.sdk.keyvalue.value.common.CameraLensType
@@ -225,7 +232,18 @@ class FlightActivity : AppCompatActivity() {
     private fun setUpPanels() {
         topBar.settingWidget?.setOnClickListener { drawer.openDrawer(GravityCompat.END) }
         topBar.systemStatusWidget?.setOnClickListener { warnings.toggleVisibility() }
-        topBar.simulatorIndicatorWidget?.setOnClickListener { simulator.toggleVisibility() }
+        topBar.simulatorIndicatorWidget?.setOnClickListener {
+            simulator.toggleVisibility()
+            if (simulator.isVisible && !DjiConnection.status.value.droneConnected) {
+                Toast.makeText(this, R.string.simulator_needs_drone, Toast.LENGTH_LONG).show()
+            }
+        }
+        findViewById<EditText>(R.id.edit_text_simulator_lat).setText(BuildConfig.START_LATITUDE.toString())
+        findViewById<EditText>(R.id.edit_text_simulator_lng).apply {
+            setText(BuildConfig.START_LONGITUDE.toString())
+            // Without this the keyboard offers "next", which has nowhere to go and leaves it open.
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
         findViewById<View>(R.id.fpv_gimbal_ok_btn).setOnClickListener { showGimbalTuning(false) }
     }
 
@@ -339,6 +357,20 @@ class FlightActivity : AppCompatActivity() {
             viewActions().find { it.side == side }?.run?.invoke()
         }
         return true
+    }
+
+    /** Closes the keyboard on a tap outside the text field: DJI's panels leave it open. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP && (currentFocus as? EditText)?.isUnder(event) != true) {
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(drawer.windowToken, 0)
+        }
+        return handled
+    }
+
+    private fun View.isUnder(event: MotionEvent): Boolean {
+        val area = Rect()
+        return getGlobalVisibleRect(area) && area.contains(event.x.toInt(), event.y.toInt())
     }
 
     private fun nameOf(view: CameraView): String = getString(

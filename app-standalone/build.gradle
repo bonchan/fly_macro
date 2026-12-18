@@ -14,6 +14,10 @@ if (djiApiKey.isEmpty()) {
     logger.warn('DJI_API_KEY is missing from local.properties: the app will build, but DJI will refuse to register it.')
 }
 
+// Where demo mode and DJI's simulator start. Neuquén capital, unless local.properties says otherwise.
+def startLatitude = localProperties.getProperty('START_LATITUDE', '-38.9516').trim().toDouble()
+def startLongitude = localProperties.getProperty('START_LONGITUDE', '-68.0591').trim().toDouble()
+
 android {
     namespace 'com.nob.flymacro.standalone'
     compileSdk 35
@@ -28,6 +32,8 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         manifestPlaceholders["DJI_API_KEY"] = djiApiKey
+        buildConfigField 'double', 'START_LATITUDE', "$startLatitude"
+        buildConfigField 'double', 'START_LONGITUDE', "$startLongitude"
         ndk {
             // DJI's SDK only supports this processor type, so the app does not run on a PC emulator.
             //noinspection ChromeOsAbiSupport
@@ -35,6 +41,9 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
     buildTypes {
         release {
             minifyEnabled false
