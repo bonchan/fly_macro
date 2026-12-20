@@ -9,18 +9,22 @@ import com.nob.flymacro.core.drone.Sticks
 import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FollowLineTest {
-    private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
+class FollowLineTest private constructor(private val limits: DroneLimits) {
+    constructor() : this(DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0))
+
     private val home = LocalFrame(-38.95, -68.06)
     private val drone = SimulatedDrone(homeLatitude = -38.95, homeLongitude = -68.06, limits = limits)
     private var status: MacroStatus = MacroStatus.Idle
     private val runner = MacroRunner(limits) { status = it }
+    private var topMps = 0.0
 
     private fun fly(command: MoveCommand, until: () -> Boolean) {
         while (!until()) drone.step(command, 50)
@@ -63,6 +67,7 @@ class FollowLineTest {
             val move = runner.next(drone.state, Sticks()) ?: break
             drone.step(move.command, 50)
             closest = minOf(closest, distanceTo(line.local()))
+            topMps = maxOf(topMps, drone.state.speedMps)
         }
         assertEquals(MacroStatus.Ended(FollowLine, null), status)
         return closest
@@ -156,10 +161,12 @@ class FollowLineTest {
         val expected = mapOf(
             ("Ahead" to Direction.FORTH) to 90.0, ("Ahead" to Direction.BACK) to 270.0,
             ("At the line" to Direction.FORTH) to 0.0, ("At the line" to Direction.BACK) to 0.0,
+            ("Same angle" to Direction.FORTH) to 45.0, ("Same angle" to Direction.BACK) to 315.0,
         )
         for ((case, headingDeg) in expected) {
             val test = FollowLineTest()
             test.hover(30.0, 0.0, 36.0)
+            val okDeg = if (case.first == "Same angle") 4.0 else 2.0 // It does not start at exactly 45.
             val plan = test.plan(line, nose(case.first), case.second) as MacroPlan.Ready
             val start = test.drone.run { hypot(northM, eastM) }
             test.runner.start(plan.macro)
@@ -170,12 +177,68 @@ class FollowLineTest {
                 val isTurning = plan.macro.doing == "Turning the nose"
                 test.drone.step(move.command, 50)
                 if (isTurning) moved = maxOf(moved, abs(test.drone.run { hypot(northM, eastM) } - start))
-                if (!isTurning) assertEquals("$case", 0.0, turnBetween(headingDeg, test.drone.headingDeg), 2.0)
+                if (!isTurning) assertEquals("$case", 0.0, turnBetween(headingDeg, test.drone.headingDeg), okDeg)
             }
             assertEquals(MacroStatus.Ended(FollowLine, null), test.status)
             assertTrue("$case moved $moved m while turning", moved < 0.3)
             assertEquals(80.0, abs(test.drone.eastM), 0.5)
         }
+    }
+
+    @Test
+    fun `reaches the next tower at the same angle after crossing`() {
+        val line = line(LocalPoint(0.0, -80.0, 28.0), LocalPoint(0.0, 80.0, 28.0))
+        // North of the line and looking back at it, as after crossing it with the nose to the north-east.
+        hover(30.0, 0.0, 36.0)
+        turnTo(225.0)
+        follow(line, direction = Direction.FORTH)
+        assertEquals("south-east: at the line and ahead", 135.0, drone.headingDeg, 3.0)
+        assertEquals(80.0, drone.eastM, 0.5)
+        turnTo(170.0)
+        follow(line, direction = Direction.BACK)
+        assertEquals("almost straight at the line", 190.0, drone.headingDeg, 3.0)
+    }
+
+    @Test
+    fun `the angle is that of the camera`() {
+        hover(30.0, 0.0, 36.0)
+        drone.turnCamera(20.0, 0.0, 1000)
+        follow(line(LocalPoint(60.0, -80.0, 28.0), LocalPoint(60.0, 80.0, 28.0)), direction = Direction.BACK)
+        assertEquals("from 65 to its mirror image", 295.0, drone.headingDeg + drone.cameraYawDeg, 3.0)
+    }
+
+    @Test
+    fun `stays on its path at full speed, also round corners and up a hill`() {
+        val fast = DroneLimits(maxHorizontalMps = 17.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
+        val values = SettingValues(mapOf("speed" to 17.0, "max-length" to 3000.0))
+        val corner = listOf(5.0, 12.0, 22.0, 35.0, 60.0).map { deg ->
+            val turn = Math.toRadians(90 - deg)
+            listOf(LocalPoint(0.0, 600.0, 28.0), LocalPoint(400 * cos(turn), 600 + 400 * sin(turn), 28.0))
+        }
+        val hill = listOf(LocalPoint(0.0, 300.0, 28.0), LocalPoint(0.0, 600.0, 178.0), LocalPoint(0.0, 900.0, 28.0))
+        for (points in corner + listOf(hill)) for (side in listOf(-1.0, 1.0)) {
+            val test = FollowLineTest(fast)
+            test.hover(side * 20.0, 0.0, 34.0)
+            val line = line(LocalPoint(0.0, 0.0, 28.0), *points.toTypedArray())
+            val away = hypot(test.drone.northM, test.drone.heightM - 28.0)
+            val closest = test.follow(line, values)
+            assertTrue("$points, side $side: $closest of $away", closest > away - 1.2)
+            if (points !== hill) assertTrue("${test.topMps}", test.topMps > 16.5)
+        }
+    }
+
+    @Test
+    fun `flies as far as usual, but never farther than the pilot allows`() {
+        hover(30.0, 0.0, 36.0)
+        val line = line(LocalPoint(60.0, 0.0, 28.0), LocalPoint(60.0, 900.0, 28.0))
+        fun summary(usualM: Double?, vararg values: Pair<String, Double>) =
+            (FollowLine.plan(Situation(drone.state, line, null, usualM), SettingValues(mapOf(*values))) as MacroPlan.Ready)
+                .summary.substringBefore(',')
+        assertEquals("500 m east", summary(null))
+        assertEquals("100 m east as usual", summary(100.0))
+        assertEquals("500 m east", summary(700.0))
+        assertEquals("500 m east", summary(100.0, "adapt-length" to 0.0))
+        assertEquals("80 m east", summary(100.0, "max-length" to 80.0))
     }
 
     @Test

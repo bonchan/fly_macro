@@ -9,10 +9,12 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroPlan
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Situation
+import com.nob.flymacro.core.macro.UsualFlight
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoDrone
@@ -35,6 +37,9 @@ class MacroPanel(
     private val hasSideButtons: Boolean,
 ) {
     private val preferences = MacroPreferences(activity)
+    private val usual = (demo != null).let { isDemo ->
+        UsualFlight(preferences.flightsM(isDemo)) { preferences.setFlightsM(isDemo, it) }
+    }
     private val laserButton = activity.findViewById<Button>(R.id.laser)
     private val openManager = activity.findViewById<View>(R.id.open_macros)
     private val target = activity.findViewById<View>(R.id.laser_target)
@@ -78,7 +83,7 @@ class MacroPanel(
             isRunning -> demo.stopMacro("you pressed stop")
             else -> when (action) {
                 is ButtonAction.Fly -> when (val plan = plan(demo, action.type)) {
-                    is MacroPlan.Ready -> demo.startMacro(plan.macro)
+                    is MacroPlan.Ready -> start(demo, plan.macro)
                     is MacroPlan.NotReady -> show(plan.reason)
                 }
                 ButtonAction.None -> show(activity.getString(R.string.button_unused))
@@ -87,13 +92,23 @@ class MacroPanel(
         refresh()
     }
 
+    private fun start(demo: DemoDrone, macro: Macro) {
+        val state = demo.state
+        usual.onStart(macro, state)
+        LineStore.update { it.withMacroFrom(state.latitude, state.longitude, state.headingDeg) }
+        demo.startMacro(macro)
+    }
+
     private fun plan(demo: DemoDrone, type: MacroType): MacroPlan {
         val lines = LineStore.map
-        return type.plan(Situation(demo.state, lines.selected, lines.travel.direction), preferences.valuesOf(type))
+        val state = demo.state
+        val situation = Situation(state, lines.selected, lines.travel.direction, usual.lengthM(state))
+        return type.plan(situation, preferences.valuesOf(type))
     }
 
     fun refresh() {
         val status = demo?.macroStatus
+        if (demo != null && status != null) usual.onStatus(status, demo.state)
         val running = status as? MacroStatus.Running
         val actions = macroButtons.mapValues { (side, _) -> preferences.actionOf(side) }
         val plans = if (demo == null || running != null) {
@@ -152,7 +167,10 @@ class MacroPanel(
         (plan as? MacroPlan.Ready)?.let { activity.getString(R.string.macro_plan, type.name, it.summary) }
     }
 
-    fun stop() = laser.stop()
+    fun stop() {
+        demo?.let { usual.finish(it.state) }
+        laser.stop()
+    }
 
     /** Replaces the last message, so the pilot never reads an old one. */
     fun show(text: String) {

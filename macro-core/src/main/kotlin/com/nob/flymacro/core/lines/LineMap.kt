@@ -49,6 +49,17 @@ data class LineMap(
         return if (place.distanceM > PHOTO_WITHIN_M) this else copy(travel = travel.withPhotoAt(place.alongM))
     }
 
+    /**
+     * A macro starts here. If nothing told the way yet, it is where the nose leans now: after crossing the line it leans
+     * the other way.
+     */
+    fun withMacroFrom(latitude: Double, longitude: Double, headingDeg: Double): LineMap {
+        if (travel.direction != null) return this
+        val place = selected?.placeNear(latitude, longitude) ?: return this
+        if (place.distanceM > PHOTO_WITHIN_M) return this
+        return copy(travel = travel.copy(direction = Direction.leaning(place.courseDeg, headingDeg)))
+    }
+
     /** The line on the map closest to a place, if it is close enough. */
     fun nearest(latitude: Double, longitude: Double, withinM: Double): PowerLine? =
         lines.map { it to it.placeNear(latitude, longitude).distanceM }

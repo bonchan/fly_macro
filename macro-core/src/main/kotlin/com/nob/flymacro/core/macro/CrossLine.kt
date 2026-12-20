@@ -118,7 +118,7 @@ class CrossLine private constructor(
         override val description = "Crosses over the line at the same height and turns round, to end just as far away on " +
             "the other side. Aim the laser at the line first: it crosses where the camera looks."
 
-        val SPEED = Setting("speed", "Speed", "m/s", default = 4.0, min = 1.0, max = 10.0, step = 0.5)
+        val SPEED = Setting.speed(default = 4.0, min = 1.0)
         val MIN_ABOVE = Setting("min-above", "Lowest height over the line", "m", default = 5.0, min = 3.0, max = 30.0, step = 1.0)
         val MAX_FORWARD = Setting("max-forward", "Longest crossing", "m", default = 100.0, min = 20.0, max = 300.0, step = 10.0)
         override val settings = listOf(SPEED, MIN_ABOVE, MAX_FORWARD)

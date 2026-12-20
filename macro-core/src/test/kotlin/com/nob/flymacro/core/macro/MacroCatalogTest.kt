@@ -1,5 +1,6 @@
 package com.nob.flymacro.core.macro
 
+import com.nob.flymacro.core.drone.DroneLimits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,6 +26,15 @@ class MacroCatalogTest {
         assertEquals(3.0, valueFor(Double.NaN), 0.0)
         assertEquals("3 m/s", speed.describe(3.0))
         assertEquals("4.5 m/s", speed.describe(4.5))
+    }
+
+    @Test
+    fun `no macro is faster than the drone`() {
+        val slow = DroneLimits(maxHorizontalMps = 15.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
+        assertEquals(15.0, FollowLine.SPEED.maxFor(slow), 0.0)
+        assertEquals(15.0, CrossLine.SPEED.maxFor(slow), 0.0)
+        assertEquals(23.0, FollowLine.SPEED.maxFor(slow.copy(maxHorizontalMps = 40.0)), 0.0)
+        assertEquals("only speeds", FollowLine.MAX_LENGTH.max, FollowLine.MAX_LENGTH.maxFor(slow), 0.0)
     }
 
     @Test

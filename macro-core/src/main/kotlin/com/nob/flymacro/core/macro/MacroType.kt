@@ -1,8 +1,10 @@
 package com.nob.flymacro.core.macro
 
+import com.nob.flymacro.core.drone.DroneLimits
 import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
+import kotlin.math.min
 
 /** The macros of the app. To add one, write its class and add it here: the manager and the buttons read this list. */
 object MacroCatalog {
@@ -29,9 +31,15 @@ interface MacroType {
  * Everything a macro can base its plan on.
  *
  * @property line the one the pilot selected on the map
- * @property direction the way the pilot goes along it, once the photos tell
+ * @property direction the way the pilot goes along it, once the photos or another macro tell
+ * @property usualFlightM how far the pilot usually follows a line, once there are enough flights to tell
  */
-data class Situation(val drone: DroneState, val line: PowerLine? = null, val direction: Direction? = null)
+data class Situation(
+    val drone: DroneState,
+    val line: PowerLine? = null,
+    val direction: Direction? = null,
+    val usualFlightM: Double? = null,
+)
 
 sealed interface MacroPlan {
     /** [summary] tells the pilot what will happen, for example "64 m, 13 m above". Fly [macro] only once. */
@@ -61,10 +69,21 @@ data class Setting(
     /** A value that is safe to use, whatever was saved. */
     fun clean(value: Double?): Double = if (value == null || !value.isFinite()) default else value.coerceIn(min, max)
 
+    /** The most that makes sense with a drone. */
+    fun maxFor(limits: DroneLimits): Double = if (unit == SPEED_UNIT) min(max, limits.maxHorizontalMps) else max
+
     fun describe(value: Double): String =
         options.getOrNull(value.toInt()) ?: "${if (value % 1.0 == 0.0) value.toInt() else value} $unit"
 
     companion object {
+        private const val SPEED_UNIT = "m/s"
+
+        /** DJI takes no faster stick commands. Most drones fly slower: see [maxFor]. */
+        private const val FASTEST_MPS = 23.0
+
+        fun speed(default: Double, min: Double) =
+            Setting("speed", "Speed", SPEED_UNIT, default, min, max = FASTEST_MPS, step = 0.5)
+
         fun choice(id: String, name: String, options: List<String>, default: Int) =
             Setting(id, name, "", default.toDouble(), min = 0.0, max = options.lastIndex.toDouble(), step = 1.0, options)
     }

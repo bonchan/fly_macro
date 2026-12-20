@@ -1,6 +1,7 @@
 package com.nob.flymacro.core.macro
 
 import com.nob.flymacro.core.drone.DroneState
+import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.drone.Leg
 import com.nob.flymacro.core.drone.LocalFrame
 import com.nob.flymacro.core.drone.LocalPoint
@@ -8,7 +9,10 @@ import com.nob.flymacro.core.lines.Direction
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 
 /**
  * Flies along a power line, as far to its side as the drone is at the start. First it turns the nose to where the pilot
@@ -24,12 +28,14 @@ class FollowLine private constructor(
     private val speedMps: Double,
     private val nose: Nose,
     private val noseDeg: Double,
+    val endsAtLimit: Boolean,
 ) : Macro {
     /** Where the drone looks while it flies. The order is that of the options in the manager. */
     private enum class Nose(val option: String) {
         AS_IT_IS("As it is"),
         AHEAD("Ahead"),
         AT_THE_LINE("At the line"),
+        SAME_ANGLE("Same angle"),
     }
 
     override val type = Companion
@@ -43,6 +49,10 @@ class FollowLine private constructor(
     private var settled = Settled()
     private var isTurning = nose != Nose.AS_IT_IS
     private var phaseStartMs = start.timeMs
+
+    /** How far along its route a place is. Right for the last place it flew to, and around it. */
+    internal fun flownM(place: GeoPoint): Double =
+        legs.take(current).sumOf { it.lengthM } + legs[current].alongM(frame.toLocal(place))
 
     override fun next(state: DroneState): MacroStep {
         val here = frame.toLocal(state.position)
@@ -63,19 +73,22 @@ class FollowLine private constructor(
 
         val offPathM = leg.rightM(here)
         val lowM = leg.heightAt(alongM) - state.heightM
-        val limitMs = legs.size * LEG_LIMIT_MS + (2000 * lengthM / speedMps).toLong()
+        val limitMs = legs.sumOf { LEG_LIMIT_MS + (2000 * it.lengthM / topSpeed(it)).toLong() }
         when {
             abs(offPathM) > MAX_OFF_PATH_M -> return MacroStep.Abort("the drone drifted off its path")
             abs(lowM) > MAX_OFF_PATH_M -> return MacroStep.Abort("the drone could not keep its height")
             state.timeMs - phaseStartMs > limitMs -> return MacroStep.Abort("it took too long")
         }
 
-        val aheadMps = approachSpeed(legToGoM, speedMps, endMps = cornerSpeed())
+        val headingDeg = leg.courseDeg + noseDeg
+        // After a corner, it only speeds up as the nose comes round.
+        val topMps = min(topSpeed(leg), speedWhileTurning(turnBetween(state.headingDeg, headingDeg)))
+        val aheadMps = approachSpeed(legToGoM, topMps, endMps = min(topMps, cornerSpeed()))
         return MacroStep.Move(
             steer(
                 state,
                 courseDeg = leg.courseDeg,
-                headingDeg = leg.courseDeg + noseDeg,
+                headingDeg = headingDeg,
                 aheadMps = aheadMps,
                 rightMps = correction(-offPathM),
                 upMps = aheadMps * leg.slope + correction(lowM),
@@ -102,30 +115,41 @@ class FollowLine private constructor(
         )
     }
 
-    /** Slower for sharper corners, and zero at the end. */
+    /** Slower where it is steep, because drones climb and descend slowly. */
+    private fun topSpeed(leg: Leg) = min(speedMps, CLIMB_MPS / abs(leg.slope))
+
+    /** A fast drone that turns sharply leaves its path. */
+    private fun speedWhileTurning(turnDeg: Double) = SIDE_STEP_MPS / sin(Math.toRadians(abs(turnDeg).coerceAtMost(90.0)))
+
+    /** Slower for sharper corners, so the drone does not cut or miss them, and zero at the end. */
     private fun cornerSpeed(): Double {
         val next = legs.getOrNull(current + 1) ?: return 0.0
         val turnDeg = abs(turnBetween(legs[current].courseDeg, next.courseDeg))
-        return (speedMps * (1 - turnDeg / 45.0)).coerceAtLeast(MIN_CORNER_MPS)
+        val gentleMps = min(speedMps * (1 - turnDeg / 45.0), speedWhileTurning(turnDeg))
+        return min(gentleMps, topSpeed(next)).coerceAtLeast(MIN_CORNER_MPS)
     }
 
     companion object : MacroType {
         override val id = "follow-line"
         override val name = "Follow line"
         override val description = "Flies along the line you selected on the map, as far to its side as the drone is " +
-            "when it starts. It goes the way you take the photos. Without photos of the line yet, it goes to the side the " +
-            "nose leans to. If the file has the heights of the line, the drone climbs and descends with it. If not, it " +
-            "stays level: watch the ground."
+            "when it starts. It goes the way you take the photos, or to the side the nose leans to at first. With the nose " +
+            "at “Same angle”, it looks at the line as much from the side as you do now, but always ahead, to reach the " +
+            "next tower like this one. If the file has the heights of the line, the drone climbs and descends with it. If " +
+            "not, it stays level: watch the ground."
 
-        val SPEED = Setting("speed", "Speed", "m/s", default = 3.0, min = 0.5, max = 10.0, step = 0.5)
-        val MIN_AWAY = Setting("min-away", "Closest to its side", "m", default = 5.0, min = 0.0, max = 50.0, step = 1.0)
+        val SPEED = Setting.speed(default = 3.0, min = 0.5)
+        val MIN_AWAY = Setting("min-away", "Do not start closer than", "m", default = 5.0, min = 0.0, max = 50.0, step = 1.0)
         val MAX_LENGTH = Setting("max-length", "Longest flight", "m", default = 500.0, min = 50.0, max = 3000.0, step = 50.0)
-        val NOSE = Setting.choice("nose", "Nose", Nose.entries.map { it.option }, default = Nose.AHEAD.ordinal)
-        override val settings = listOf(NOSE, SPEED, MIN_AWAY, MAX_LENGTH)
+        val NOSE = Setting.choice("nose", "Nose", Nose.entries.map { it.option }, default = Nose.SAME_ANGLE.ordinal)
+        val ADAPT = Setting.choice("adapt-length", "Stop where your last 10 flights did", listOf("No", "Yes"), default = 1)
+        override val settings = listOf(NOSE, SPEED, MIN_AWAY, MAX_LENGTH, ADAPT)
 
         private const val DISTANCE_OK_M = 0.3
         private const val CORNER_M = 0.5
         private const val MIN_CORNER_MPS = 0.5
+        private const val SIDE_STEP_MPS = 1.5
+        private const val CLIMB_MPS = 2.5
         private const val LEG_LIMIT_MS = 20_000L
         private const val TURN_LIMIT_MS = 20_000L
         private const val TURN_OK_DEG = 1.5
@@ -134,9 +158,6 @@ class FollowLine private constructor(
         private const val MAX_START_MPS = 1.0
         private const val MAX_SLOPE = 0.7
         private const val MIN_LENGTH_M = 5.0
-
-        /** Closer to a right angle, a small movement would be enough to send the drone the other way. */
-        private const val MIN_LEAN_DEG = 5.0
         private const val MAX_CORNER_DEG = 100.0
         private val COMPASS = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
         private const val SAME_PLACE_M = 1.0
@@ -158,7 +179,7 @@ class FollowLine private constructor(
             if (forth.distanceM > MAX_AWAY_M) {
                 return MacroPlan.NotReady("Too far from the line: ${ceil(forth.distanceM).toInt()} m")
             }
-            val direction = situation.direction ?: leaning(forth.courseDeg, state.headingDeg)
+            val direction = situation.direction ?: Direction.leaning(forth.courseDeg, state.headingDeg)
                 ?: return MacroPlan.NotReady("Take photos along the line, or turn the nose a bit to the side you want to go")
             val place = if (direction == Direction.FORTH) forth else Place(points.asReversed(), here)
 
@@ -171,33 +192,38 @@ class FollowLine private constructor(
             if (sideM < minM) {
                 return MacroPlan.NotReady("Only ${sideM.toInt()} m to the side of the line, needs ${minM.toInt()}")
             }
-            val legs = place.route(values[MAX_LENGTH]).zipWithNext(::Leg)
+            val usualM = situation.usualFlightM?.takeIf { values[ADAPT] == 1.0 && it < values[MAX_LENGTH] }
+            val maxM = usualM ?: values[MAX_LENGTH]
+            val legs = place.route(maxM).zipWithNext(::Leg)
             val nose = Nose.entries[values[NOSE].toInt()]
             val noseDeg = when (nose) {
                 Nose.AS_IT_IS -> turnBetween(legs.first().courseDeg, state.headingDeg)
+                Nose.SAME_ANGLE -> lookingAhead(legs.first().courseDeg, state)
                 Nose.AHEAD -> 0.0
                 Nose.AT_THE_LINE -> if (place.rightM > 0) -90.0 else 90.0
             }
-            val macro = FollowLine(state, frame, legs, values[SPEED], nose, noseDeg)
+            val endsAtLimit = legs.sumOf { it.lengthM } > maxM - SAME_PLACE_M
+            val macro = FollowLine(state, frame, legs, values[SPEED], nose, noseDeg, endsAtLimit)
             return when {
                 macro.lengthM < MIN_LENGTH_M -> MacroPlan.NotReady("The line turns too sharply to follow from here")
                 legs.any { abs(it.slope) > MAX_SLOPE } -> MacroPlan.NotReady("The line is too steep")
                 else -> {
                     val way = COMPASS[(legs.first().courseDeg / 45).roundToInt() % COMPASS.size]
                     val level = if (line.hasHeights) "" else ", level"
-                    MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m $way, ${sideM.roundToInt()} m from its side$level")
+                    val usual = if (endsAtLimit && usualM != null) " as usual" else ""
+                    MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m $way$usual, ${sideM.roundToInt()} m from its side$level")
                 }
             }
         }
 
-        /** The way the nose points, or null when that is neither one nor the other. */
-        private fun leaning(courseDeg: Double, headingDeg: Double): Direction? {
-            val leanDeg = 90 - abs(turnBetween(courseDeg, headingDeg))
-            return when {
-                abs(leanDeg) < MIN_LEAN_DEG -> null
-                leanDeg > 0 -> Direction.FORTH
-                else -> Direction.BACK
-            }
+        /**
+         * Where to point the nose, from the course, to see the line at the same angle as now but ahead. After crossing it,
+         * the camera looks back at the last tower, and this is the mirror image of that.
+         */
+        private fun lookingAhead(courseDeg: Double, state: DroneState): Double {
+            val lookDeg = turnBetween(courseDeg, state.headingDeg + state.camera.yawDeg)
+            val aheadDeg = if (abs(lookDeg) > 90) lookDeg.sign * 180 - lookDeg else lookDeg
+            return turnBetween(0.0, aheadDeg - state.camera.yawDeg)
         }
 
         private fun List<LocalPoint>.withoutRepeats(): List<LocalPoint> {

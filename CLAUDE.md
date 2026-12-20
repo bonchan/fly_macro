@@ -21,7 +21,7 @@ Planned, not created yet:
 Package `com.nob.flymacro.core`:
 - `drone/DroneState`: what a macro knows about the drone.
 - `drone/MoveCommand`: a speed request relative to the nose (forward, right, up, turn).
-- `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
+- `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values, those of DJI's normal mode.
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
 - `drone/LocalFrame`: coordinates to metres and back, and `Leg`, a straight piece of a line or route.
@@ -30,8 +30,10 @@ Package `com.nob.flymacro.core`:
 - `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
 - `macro/CrossLine`: crosses a line and turns 180 degrees. Works out the distance from the laser and the camera's tilt.
 - `macro/FollowLine`: flies along the line the pilot selected, as far to its side as the drone is at the start. First it
-  turns the nose, ahead by default. It goes the way the photos were taken (`lines/Travel`), or where the nose leans
-  without photos. It stops at the longest flight or at a corner that is too sharp.
+  turns the nose: by default to see the line at the same angle as now, but ahead, because after crossing the camera looks
+  back. It goes the way the photos were taken (`lines/Travel`), or where the nose leaned when the first macro started. It
+  stops at the longest flight, at the pilot's usual one, or at a corner that is too sharp.
+- `macro/UsualFlight`: learns how far the pilot follows a line, from where the last 10 flights started and stopped.
 - `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
   knows what is hidden and selected. Selecting a line forgets the direction.
 - `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo
@@ -49,7 +51,8 @@ Package `com.nob.flymacro.standalone`:
 - `FlyMacroApp`: unpacks DJI's SDK, then starts it. The order matters.
 - `MainActivity`: first screen, with the connection status and the Fly button. Ten taps on the title open
   `HiddenSettingsActivity` (demo mode, and the name of the last controller button pressed).
-- `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`.
+- `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`. `limitsOf()` has
+  the top speed of each drone, 15 m/s when it is not known.
 - `flight/FlightActivity`: the flight screen, based on DJI's `DefaultLayoutActivity`. `CameraViews` decides what the
   camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,

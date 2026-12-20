@@ -15,11 +15,15 @@ import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Setting
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
+import com.nob.flymacro.standalone.demo.DemoMode
+import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.padForSystemBars
+import kotlin.math.min
 
 /** The macros manager: what each macro button does, and the settings of every macro in [MacroCatalog]. */
 class MacrosActivity : AppCompatActivity() {
     private val preferences by lazy { MacroPreferences(this) }
+    private val limits by lazy { DemoMode.drone.value?.limits ?: DjiConnection.status.value.limits }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,28 +75,46 @@ class MacrosActivity : AppCompatActivity() {
         rows.addView(row)
         val less = row.findViewById<View>(R.id.setting_less)
         val more = row.findViewById<View>(R.id.setting_more)
-        fun value() = preferences.valuesOf(type)[setting]
+        val max = setting.maxFor(limits)
+        fun value() = min(preferences.valuesOf(type)[setting], max)
 
         fun refresh() {
             row.findViewById<TextView>(R.id.setting_value).text = setting.describe(value())
             less.isEnabled = value() > setting.min
-            more.isEnabled = value() < setting.max
+            more.isEnabled = value() < max
         }
 
         fun change(by: Double) {
-            preferences.setValue(type, setting, value() + by)
+            preferences.setValue(type, setting, min(value() + by, max))
             refresh()
         }
 
         row.findViewById<TextView>(R.id.setting_name).text = setting.name
-        less.setOnClickListener { change(-setting.step) }
-        more.setOnClickListener { change(setting.step) }
+        less.repeatWhileHeld { change(-setting.step) }
+        more.repeatWhileHeld { change(setting.step) }
         refresh()
         return ::refresh
+    }
+
+    private fun View.repeatWhileHeld(change: () -> Unit) {
+        setOnClickListener { change() }
+        setOnLongClickListener {
+            post(object : Runnable {
+                override fun run() {
+                    if (!isPressed || !isEnabled) return
+                    change()
+                    postDelayed(this, REPEAT_MS)
+                }
+            })
+        }
     }
 
     private fun addTo(listId: Int, layout: Int): View {
         val list = findViewById<ViewGroup>(listId)
         return layoutInflater.inflate(layout, list, false).also(list::addView)
+    }
+
+    private companion object {
+        const val REPEAT_MS = 80L
     }
 }

@@ -2,6 +2,7 @@ package com.nob.flymacro.core.lines
 
 import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.drone.LocalFrame
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 /** The power lines and towers of a KML or KMZ file. [problem] says why a stored file could not be read. */
@@ -58,6 +59,7 @@ class PowerLine(
             PlaceOnLine(
                 alongM = reachM[i - 1] + part * (reachM[i] - reachM[i - 1]),
                 distanceM = hypot(from.northM + part * north, from.eastM + part * east),
+                courseDeg = Math.toDegrees(atan2(east, north)),
             )
         }.minBy { it.distanceM }
     }
@@ -85,7 +87,8 @@ class PowerLine(
  *
  * @property alongM from its first point
  * @property distanceM from what was asked about
+ * @property courseDeg where the line goes there, in the order of its points
  */
-data class PlaceOnLine(val alongM: Double, val distanceM: Double)
+data class PlaceOnLine(val alongM: Double, val distanceM: Double, val courseDeg: Double)
 
 class Tower(val name: String, val latitude: Double, val longitude: Double)

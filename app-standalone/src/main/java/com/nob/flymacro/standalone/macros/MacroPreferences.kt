@@ -29,6 +29,14 @@ class MacroPreferences(context: Context) {
     /** Back to the default settings. */
     fun reset(type: MacroType) = saved.edit { type.settings.forEach { remove(nameOf(type, it)) } }
 
+    /** How far the last flights along a line went. Those of demo mode do not count for a real drone. */
+    fun flightsM(isDemo: Boolean): List<Double> =
+        saved.getString(flightsName(isDemo), null).orEmpty().split(' ').mapNotNull { it.toDoubleOrNull() }
+
+    fun setFlightsM(isDemo: Boolean, lengthsM: List<Double>) =
+        saved.edit { putString(flightsName(isDemo), lengthsM.joinToString(" ")) }
+
+    private fun flightsName(isDemo: Boolean) = if (isDemo) "flights.demo" else "flights"
     private fun nameOf(button: SideButton) = "button.${button.name}"
     private fun nameOf(type: MacroType, setting: Setting) = "setting.${type.id}.${setting.id}"
 

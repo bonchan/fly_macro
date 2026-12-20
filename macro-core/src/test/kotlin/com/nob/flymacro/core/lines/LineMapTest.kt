@@ -89,13 +89,21 @@ class LineMapTest {
 
     @Test
     fun `selecting a line forgets the direction`() {
-        val going = map.toggle(north).withPhotos(100, 200)
+        val chosenAgain = map.toggle(north)
+        val going = chosenAgain.withPhotos(100, 200)
         assertEquals(Direction.FORTH, going.travel.direction)
         assertEquals("hiding another line does not", Direction.FORTH, going.show("other", false).travel.direction)
         assertNull(going.toggle(south).travel.direction)
         assertNull("the same one again", going.toggle(north).toggle(north).travel.direction)
 
         assertNull("no line selected", map.withPhotos(100, 200).travel.direction)
+
+        val start = chosenAgain.withMacroFrom(-38.94927, -68.06, headingDeg = 45.0)
+        assertEquals("the nose leans east", Direction.FORTH, start.travel.direction)
+        assertEquals("crossed", Direction.FORTH, start.withMacroFrom(-38.94927, -68.06, headingDeg = 225.0).travel.direction)
+        assertEquals("a photo alone", Direction.FORTH, start.withPhotos(100).travel.direction)
+        assertEquals("photos the other way", Direction.BACK, start.withPhotos(100, 60).travel.direction)
+        assertNull("straight at it", chosenAgain.withMacroFrom(-38.94927, -68.06, headingDeg = 1.0).travel.direction)
         val far = map.toggle(other).withPhotos(100, 200)
         assertNull("photos of another line", far.travel.direction)
     }

@@ -1,7 +1,6 @@
 package com.nob.flymacro.standalone.demo
 
 import android.util.Log
-import com.nob.flymacro.core.drone.DroneLimits
 import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.drone.MoveCommand
 import com.nob.flymacro.core.drone.SimulatedDrone
@@ -9,6 +8,8 @@ import com.nob.flymacro.core.drone.SimulatedDrone.Phase
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
+import com.nob.flymacro.standalone.dji.M300
+import com.nob.flymacro.standalone.dji.limitsOf
 import com.nob.flymacro.standalone.flight.Camera
 import dji.sdk.keyvalue.key.AirLinkKey
 import dji.sdk.keyvalue.key.BatteryKey
@@ -79,7 +80,7 @@ data class DemoCamera(
  * @property landscape what it sees, and where it starts
  */
 class DemoDrone(val landscape: DemoLandscape) : DroneSource {
-    private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
+    val limits = limitsOf(M300)
     private val flight = SimulatedDrone(landscape.home.latitude, landscape.home.longitude, limits)
 
     /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
