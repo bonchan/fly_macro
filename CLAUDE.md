@@ -193,8 +193,9 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
 buttons), the L/R buttons, hidden settings, demo mode, the laser, the macros manager, lines from KML and KMZ files,
 inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and follow a
-line), the switcher for types of flight, the wall for measuring gas, and the odometer, both also in demo mode only. The
-user tried the wall on the RC Plus 2 and wants it left as a beta for now. Not flown or tried with a real drone yet, the
+line), the switcher for types of flight, the wall for measuring gas, and the odometer, both also in demo mode only.
+The user tried all three on the RC Plus 2 in demo mode, and wants the wall left as a beta for now. Not flown or tried
+with a real drone yet, the
 laser, the photos and the two cameras included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
@@ -203,7 +204,7 @@ Later: what the thermal lens sees, as a frame over the wide video. Let the pilot
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
 ### Plan: flight types
-Power lines are done, the wall is a beta and the odometer is new, all in demo mode. Each one has its own demo scene.
+Power lines, the wall (a beta) and the odometer work in demo mode, and the user tried them. Each one has its own demo scene.
 
 For all of them:
 - Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
