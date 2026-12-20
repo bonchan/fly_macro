@@ -78,9 +78,10 @@ Package `com.nob.flymacro.standalone`:
   then work on the one the pilot chose (`CameraSwitcher.controlled`).
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
   R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
-  button on screen: keep it that way. `ThumbButton` is the small stick that DJI calls 5D: up and down jump to
-  the next zoom. It reaches the
-  app through DJI's SDK, not as a key.
+  button on screen: keep it that way. On screen they sit at the bottom, above the controller's own, in the same order and
+  without their names. Each keeps its place when it has nothing to do. `side_buttons_*` in `dimens.xml` line them up.
+  `ThumbButton` is the small stick that DJI calls 5D: up and down jump to the next zoom. It reaches the app through DJI's
+  SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
   (`MacroPreferences`). Each type of flight has its own buttons.
 - `flight/MacroPanel`: the macro buttons, and the laser's target and distance in the centre of the video. Macros only fly
@@ -91,8 +92,8 @@ Package `com.nob.flymacro.standalone`:
   what the camera has. `ZoomFrame` draws it over the wide video, like DJI Pilot: yellow until the lens gets there, then
   green. With the zoom lens there is DJI's zoom bar instead. Photos are 4:3 and videos 16:9, with both lenses, so the
   frame changes shape with the camera's mode.
-- `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now. `dji/DjiGimbal`
-  turns any camera.
+- `flight/PitchButtons`: the buttons that tilt the camera to an exact angle, below the small video. Only power lines has
+  them (`FlightSetup.hasPitchButtons`). The angles are fixed for now. `dji/DjiGimbal` turns any camera.
 - `flight/OnMap`: what `LinesOnMap` and `WallOnMap` share: drawing on the map under DJI's, and taps on it.
 - `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
   photo, because DJI reports every file of it, and the last one again when the drone connects.

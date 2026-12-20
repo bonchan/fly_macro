@@ -36,7 +36,7 @@
     <!-- Odometer -->
     <string name="camera_left">Left camera</string>
     <string name="with_dials">%1$s · dials</string>
-    <string name="dials_moved">Dials and angle buttons: %1$s</string>
+    <string name="dials_moved">Dials: %1$s</string>
     <string name="dials_failed">The dials did not change camera</string>
     <string name="aim_pitch">pitch</string>
     <string name="aim_yaw">yaw</string>
@@ -180,7 +180,6 @@
     <string name="demo_banner">DEMO · simulated drone</string>
     <string name="simulator_needs_drone">DJI\'s simulator needs a real drone connected. Without one, use demo mode.</string>
     <string name="demo_ended">A real drone connected: demo mode ended</string>
-    <string name="side_button">%1$s  %2$s</string>
     <string name="view_map">Map</string>
     <string name="view_video">Video</string>
     <string name="swap_map">Swap map and video</string>

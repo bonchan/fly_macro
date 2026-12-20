@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Button xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
+    android:layout_width="@dimen/side_button_width"
     android:layout_height="40dp"
-    android:layout_marginBottom="4dp"
+    android:layout_marginEnd="@dimen/side_button_gap"
     android:background="@drawable/button_view_background"
     android:ellipsize="end"
-    android:gravity="start|center_vertical"
+    android:gravity="center"
     android:maxLines="1"
     android:minWidth="0dp"
     android:minHeight="0dp"
@@ -15,4 +15,4 @@
     android:textAllCaps="false"
     android:textColor="@color/white"
     android:textSize="13sp"
-    tools:text="L1  Thermal" />
+    tools:text="Thermal" />

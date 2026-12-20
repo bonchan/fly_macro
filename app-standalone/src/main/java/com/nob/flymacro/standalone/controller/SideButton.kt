@@ -3,7 +3,8 @@ package com.nob.flymacro.standalone.controller
 import android.view.KeyEvent
 
 /**
- * The buttons beside the screen of the RC Plus controllers. They reach the app as keyboard keys F1 to F6,
+ * The buttons below the screen of the RC Plus controllers, three on each side. The app puts its own buttons on the screen
+ * above them, in the same order, so that the pilot sees what each does. They reach the app as keyboard keys F1 to F6,
  * not through DJI's SDK. The Smart Controller Enterprise does not have them.
  */
 enum class SideButton(val keyCode: Int) {
@@ -15,8 +16,11 @@ enum class SideButton(val keyCode: Int) {
     R3(KeyEvent.KEYCODE_F6);
 
     companion object {
-        /** The pilot chooses what these do, in the macros manager. The others change the view. */
+        /** The pilot chooses what these do, in the macros manager. */
         val FOR_MACROS = listOf(R1, R2, R3)
+
+        /** These change the view. */
+        val FOR_VIEWS = listOf(L1, L2, L3)
 
         fun of(keyCode: Int): SideButton? = entries.find { it.keyCode == keyCode }
 

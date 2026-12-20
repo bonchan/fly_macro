@@ -3,7 +3,6 @@ package com.nob.flymacro.standalone.flight
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -31,6 +30,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
@@ -110,6 +110,7 @@ class FlightActivity : AppCompatActivity() {
     private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
     private val centreMap by lazy { findViewById<View>(R.id.centre_map) }
     private val viewButtons by lazy { findViewById<LinearLayout>(R.id.view_buttons) }
+    private val moreViewButtons by lazy { findViewById<LinearLayout>(R.id.more_view_buttons) }
     private val situation by lazy { findViewById<HorizontalSituationIndicatorWidget>(R.id.widget_horizontal_situation_indicator) }
     private val fpvDisplay by lazy { findViewById<PrimaryFlightDisplayWidget>(R.id.widget_fpv_flight_display_widget) }
     private val gimbalTuning by lazy { findViewById<GimbalFineTuneWidget>(R.id.setting_menu_gimbal_fine_tune) }
@@ -136,10 +137,19 @@ class FlightActivity : AppCompatActivity() {
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, sideBySide, ::refresh) }
     private val flightInUse by lazy { FlightInUse.of(this) }
     private val part: FlightPart by lazy { flightType.setup.addTo(lent) }
-    private val macros by lazy { MacroPanel(this, flightType, part, demo, hasSideButtons) }
+    private val macros by lazy { MacroPanel(this, flightType, part, demo) }
     private val zoom by lazy { CameraZoom(::showZoom, onFailure = { macros.show(getString(R.string.zoom_failed)) }) }
     private val pitchButtons by lazy {
-        PitchButtons(findViewById(R.id.pitch_buttons), onFailure = { macros.show(getString(R.string.pitch_failed)) })
+        PitchButtons(
+            findViewById(R.id.pitch_buttons),
+            above = moreViewButtons,
+            onFailure = { macros.show(getString(R.string.pitch_failed)) },
+        )
+    }
+
+    /** Room at the bottom for the R buttons, if the type of flight has macros. The small window goes above them. */
+    private val macroButtonsHeight by lazy {
+        if (MacroCatalog.of(flightType).isEmpty()) 0 else resources.getDimensionPixelSize(R.dimen.side_buttons_height)
     }
     private lateinit var photos: PhotoWatcher
     private var thumbButton: ThumbButton? = null
@@ -147,8 +157,6 @@ class FlightActivity : AppCompatActivity() {
     private var mapIsLarge = false
     private var mapFollowsDrone = true
     private var resumed = CompositeDisposable()
-
-    private val hasSideButtons = SideButton.existOn(Build.MODEL)
 
     /** What the type of flight can use of this screen. */
     private val lent = object : FlightScreen {
@@ -289,11 +297,18 @@ class FlightActivity : AppCompatActivity() {
         map.onCreate(null)
         mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
         centreMap.setOnClickListener { followDrone(true) }
-        findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
-        if (sideBySide != null) {
-            stage.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-                if (right - left != oldRight - oldLeft) stage.post(::placeSideBySide)
+        findViewById<View>(R.id.swap_map).apply {
+            setOnClickListener { swapMap() }
+            updateLayoutParams<ConstraintLayout.LayoutParams> {
+                bottomMargin = resources.getDimensionPixelSize(R.dimen.flight_margin) + macroButtonsHeight
             }
+        }
+        if (sideBySide != null) {
+            val placeAgainOnResize = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) stage.post(::placeSideBySide)
+            }
+            stage.addOnLayoutChangeListener(placeAgainOnResize)
+            findViewById<View>(R.id.type_panel).addOnLayoutChangeListener(placeAgainOnResize)
         }
     }
 
@@ -335,7 +350,7 @@ class FlightActivity : AppCompatActivity() {
             resources.getDimensionPixelSize(R.dimen.small_window_width),
             resources.getDimensionPixelSize(R.dimen.small_window_height),
             Gravity.BOTTOM or Gravity.END,
-        ).apply { setMargins(margin, margin, margin, margin) }
+        ).apply { setMargins(margin, margin, margin, margin + macroButtonsHeight) }
         val large = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
 
         mapHolder.layoutParams = if (mapIsLarge) large else small
@@ -348,20 +363,27 @@ class FlightActivity : AppCompatActivity() {
     }
 
     /**
-     * Two videos as large as they fit beside the buttons, with the panel of the type of flight below them. With the large
-     * map, the right one and the panel go where the other types of flight have them.
+     * Two videos as large as they fit, with the panel of the type of flight below them and the camera buttons below that.
+     * With the large map, the right one and the panel go where the other types of flight have them.
      */
     private fun placeSideBySide() {
         val gap = resources.getDimensionPixelSize(R.dimen.side_by_side_gap)
-        val start = resources.getDimensionPixelSize(R.dimen.side_by_side_start)
+        val margin = resources.getDimensionPixelSize(R.dimen.flight_margin)
         val top = resources.getDimensionPixelSize(R.dimen.type_panel_top)
-        val width = (stage.width - start - 2 * gap) / 2
-        val height = (width / VIDEO_SHAPE).toInt()
+        val panel = findViewById<View>(R.id.type_panel)
+        var width = (stage.width - 2 * margin - gap) / 2
+        var height = (width / VIDEO_SHAPE).toInt()
         // Nothing has a size until the screen is measured, and then this runs again.
         if (width <= 0) return
+        // Lower if they would cover the camera buttons. Before those are measured, room is not positive.
+        val buttonsTop = (if (moreViewButtons.height > 0) moreViewButtons.top else viewButtons.top) - stage.top
+        val room = buttonsTop - top - gap - panel.height - gap
+        if (room in 1 until height) {
+            height = room
+            width = (height * VIDEO_SHAPE).toInt()
+        }
 
         if (mapIsLarge) {
-            val margin = resources.getDimensionPixelSize(R.dimen.flight_margin)
             smallVideo.layoutParams = FrameLayout.LayoutParams(
                 resources.getDimensionPixelSize(R.dimen.small_window_width),
                 resources.getDimensionPixelSize(R.dimen.small_window_height),
@@ -369,15 +391,12 @@ class FlightActivity : AppCompatActivity() {
         } else {
             listOf(mainVideo, smallVideo).forEachIndexed { i, video ->
                 video.layoutParams = FrameLayout.LayoutParams(width, height)
-                    .apply { setMargins(start + i * (width + gap), top, 0, 0) }
+                    .apply { setMargins(margin + i * (width + gap), top, 0, 0) }
             }
         }
-        findViewById<View>(R.id.type_panel).updateLayoutParams<ConstraintLayout.LayoutParams> {
-            marginStart = if (mapIsLarge) resources.getDimensionPixelSize(R.dimen.type_panel_start) else start
+        panel.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            marginStart = if (mapIsLarge) resources.getDimensionPixelSize(R.dimen.type_panel_start) else margin
             topMargin = if (mapIsLarge) top else top + height + gap
-        }
-        viewButtons.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            topMargin = resources.getDimensionPixelSize(if (mapIsLarge) R.dimen.view_buttons_top else R.dimen.flight_margin)
         }
     }
 
@@ -417,10 +436,10 @@ class FlightActivity : AppCompatActivity() {
         if (sideBySide == null) {
             val payload = listOfNotNull(camera, cameras.sources.small).find { !it.isForFlying }
             macros.onVideoChanged(payload, inMainVideo = showsPayload && !mapIsLarge)
-            pitchButtons.camera = payload
+            pitchButtons.camera = payload.takeIf { flightType.setup.hasPitchButtons }
         } else {
             macros.onVideoChanged(null, inMainVideo = false)
-            pitchButtons.camera = camera
+            pitchButtons.camera = camera.takeIf { flightType.setup.hasPitchButtons }
         }
         val canZoom = showsPayload && !mapIsLarge && Lens.ZOOM in cameras.lenses && cameras.lens in listOf(Lens.WIDE, Lens.ZOOM)
         zoom.use(camera.takeIf { canZoom })
@@ -459,7 +478,7 @@ class FlightActivity : AppCompatActivity() {
 
     //region Buttons
 
-    /** A button on the left of the screen. [side] is the controller's own button that does the same. */
+    /** A camera button at the bottom of the screen. [side] is the controller's own button that does the same. */
     private class ViewAction(val name: String, val side: SideButton?, val run: () -> Unit)
 
     /** The other cameras on L1 and L2, the map on L3. Any more cameras only get a button on screen. */
@@ -478,17 +497,23 @@ class FlightActivity : AppCompatActivity() {
 
     private fun refreshViewButtons() {
         val actions = viewActions()
-        while (viewButtons.childCount < actions.size) layoutInflater.inflate(R.layout.button_view, viewButtons)
-        for (i in 0 until viewButtons.childCount) {
-            val button = viewButtons.getChildAt(i) as Button
+        // L1 to L3 each keep their place above the controller's button, also when one has nothing to do.
+        fill(viewButtons, SideButton.FOR_VIEWS.map { side -> actions.find { it.side == side } }, keepPlaces = true)
+        fill(moreViewButtons, actions.filter { it.side == null }, keepPlaces = false)
+    }
+
+    private fun fill(row: LinearLayout, actions: List<ViewAction?>, keepPlaces: Boolean) {
+        while (row.childCount < actions.size) layoutInflater.inflate(R.layout.button_view, row)
+        for (i in 0 until row.childCount) {
+            val button = row.getChildAt(i) as Button
             val action = actions.getOrNull(i)
-            button.isVisible = action != null
-            if (action == null) continue
-            button.text = if (hasSideButtons && action.side != null) {
-                getString(R.string.side_button, action.side.name, action.name)
-            } else {
-                action.name
+            button.visibility = when {
+                action != null -> View.VISIBLE
+                keepPlaces && i < actions.size -> View.INVISIBLE
+                else -> View.GONE
             }
+            if (action == null) continue
+            button.text = action.name
             button.setOnClickListener { action.run() }
         }
     }

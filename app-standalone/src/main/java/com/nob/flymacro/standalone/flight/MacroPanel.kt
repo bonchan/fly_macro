@@ -24,20 +24,18 @@ import com.nob.flymacro.standalone.types.open
 
 /**
  * The macro buttons, the laser's target in the middle of the video and the text below it.
- * Every macro button of the controller is also on the screen, for controllers without them.
+ * Every macro button of the controller is also on the screen, above it, and for controllers without them.
  * Call [refresh] a few times a second, from the main thread.
  *
  * @param flight what the pilot flies for, which decides the macros
  * @param part tells the macros what they need to know, and hears about them
  * @param demo the simulated drone, or null for a real one, which cannot fly macros yet
- * @param hasSideButtons whether the controller has the R buttons, to name them on the screen
  */
 class MacroPanel(
     private val activity: Activity,
     private val flight: FlightType,
     private val part: FlightPart,
     private val demo: DemoDrone?,
-    private val hasSideButtons: Boolean,
 ) {
     private val preferences = MacroPreferences(activity, flight)
     private val hasMacros = MacroCatalog.of(flight).isNotEmpty()
@@ -58,6 +56,7 @@ class MacroPanel(
         openManager.setOnClickListener { activity.open(MacrosActivity::class.java, flight) }
 
         val list = activity.findViewById<ViewGroup>(R.id.macro_buttons)
+        list.isVisible = hasMacros
         macroButtons = SideButton.FOR_MACROS.associateWith { side ->
             val button = activity.layoutInflater.inflate(R.layout.button_view, list, false) as Button
             button.setOnClickListener { press(side) }
@@ -128,8 +127,9 @@ class MacroPanel(
                 is ButtonAction.Fly -> action.type == running?.type || plans[action.type] is MacroPlan.Ready
                 ButtonAction.None -> false
             }
-            button.isVisible = action != ButtonAction.None
-            button.text = if (hasSideButtons) activity.getString(R.string.side_button, side.name, name) else name
+            // Each keeps its place above the controller's button.
+            button.isInvisible = action == ButtonAction.None
+            button.text = name
             // Still reacts when dimmed: pressing it tells why it cannot start.
             button.alpha = if (canUse) 1f else DIMMED
         }

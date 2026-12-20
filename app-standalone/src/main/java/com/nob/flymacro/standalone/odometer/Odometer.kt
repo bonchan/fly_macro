@@ -43,7 +43,7 @@ private class OdometerPart(private val screen: FlightScreen) : FlightPart {
     /** Never disposed, because the last one goes out while the screen closes. */
     private val changingDials = CompositeDisposable()
 
-    /** The camera that the dials and the angle buttons move. */
+    /** The camera that the dials move. */
     private var withDials = Camera.MAIN
     private val left = OnScreen(Camera.MAIN, R.string.camera_left) { it.left }
     private val right = OnScreen(Camera.RIGHT, R.string.camera_right) { it.right }

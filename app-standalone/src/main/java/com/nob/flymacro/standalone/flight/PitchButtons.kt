@@ -3,10 +3,8 @@ package com.nob.flymacro.standalone.flight
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Button
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.nob.flymacro.standalone.R
@@ -15,10 +13,20 @@ import dji.v5.ux.core.base.DJISDKModel
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 
-/** The buttons that tilt the camera to an exact angle. It does not turn to the sides. Use it from the main thread. */
-class PitchButtons(private val stack: ViewGroup, private val onFailure: () -> Unit) {
+/**
+ * The buttons that tilt the camera to an exact angle, one below the other. If they would reach [above], they go two by
+ * two, for short screens such as the Smart Controller's. They do not turn to the sides. Use it from the main thread.
+ */
+class PitchButtons(private val stack: LinearLayout, private val above: View, private val onFailure: () -> Unit) {
     private val drone = DJISDKModel.getInstance()
     private val turning = CompositeDisposable()
+    private val buttons = PITCHES_DEG.map { pitchDeg ->
+        val button = LayoutInflater.from(stack.context).inflate(R.layout.button_pitch, stack, false) as Button
+        button.text = stack.context.getString(R.string.pitch, pitchDeg)
+        button.setOnClickListener { tilt(pitchDeg) }
+        button
+    }
+    private var perRow = 1
 
     /** The camera to tilt. Without one there are no buttons. */
     var camera: Camera? = null
@@ -29,25 +37,26 @@ class PitchButtons(private val stack: ViewGroup, private val onFailure: () -> Un
 
     init {
         stack.isVisible = false
-        for (pitchDeg in PITCHES_DEG) {
-            val button = LayoutInflater.from(stack.context).inflate(R.layout.button_pitch, stack, false) as Button
-            button.text = stack.context.getString(R.string.pitch, pitchDeg)
-            button.setOnClickListener { tilt(pitchDeg) }
-            stack.addView(button)
-        }
+        arrange()
         stack.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, _ ->
-            if (bottom > (stack.parent as View).height) stack.post(::moveBesideViewButtons)
+            if (perRow == 1 && above.top > 0 && bottom > above.top) {
+                perRow = 2
+                stack.post(::arrange)
+            }
         }
     }
 
-    /** For short screens, such as the Smart Controller's. */
-    private fun moveBesideViewButtons() {
-        if ((stack.layoutParams as ConstraintLayout.LayoutParams).topToBottom == UNSET) return
-        stack.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            topToBottom = UNSET
-            topToTop = R.id.view_buttons
-            startToStart = UNSET
-            startToEnd = R.id.view_buttons
+    private fun arrange() {
+        buttons.forEach { (it.parent as? LinearLayout)?.removeView(it) }
+        stack.removeAllViews()
+        for (row in buttons.chunked(perRow)) {
+            val line = LinearLayout(stack.context)
+            row.forEachIndexed { i, button ->
+                line.addView(button)
+                val gap = if (i < row.lastIndex) stack.resources.getDimensionPixelSize(R.dimen.side_button_gap) else 0
+                button.updateLayoutParams<LinearLayout.LayoutParams> { marginEnd = gap }
+            }
+            stack.addView(line)
         }
     }
 

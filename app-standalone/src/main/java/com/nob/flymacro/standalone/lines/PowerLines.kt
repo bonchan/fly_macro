@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 /** Inspects power lines: the pilot's lines on the map, and the inspection that gets the photos. */
 object PowerLines : FlightSetup {
     override val screens = mapOf(R.string.lines to LinesActivity::class.java)
+    override val hasPitchButtons = true
 
     /** Next to the selected line, or to a made-up one. */
     override fun demoScene(): DemoScene = LineStore.map.selected?.let(DemoLandscape::nextTo)

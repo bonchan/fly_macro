@@ -23,6 +23,9 @@ interface FlightSetup {
     /** Its own screens, which the first screen also opens: their names and classes. */
     val screens: Map<Int, Class<out Activity>> get() = emptyMap()
 
+    /** Whether the flight screen has the buttons that tilt the camera to fixed angles. */
+    val hasPitchButtons: Boolean get() = false
+
     /** The left and the right camera, for flights that use both at once. Null to show one large, as the pilot chooses. */
     val sideBySide: VideoSources? get() = null
 
