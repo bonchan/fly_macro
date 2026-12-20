@@ -1,9 +1,11 @@
 package com.nob.flymacro.standalone.macros
 
 import android.content.Context
+import com.nob.flymacro.core.macro.FlightType
 import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.standalone.R
+import com.nob.flymacro.standalone.controller.SideButton
 
 /** What a macro button can do. The app saves [id], so never change it. */
 sealed interface ButtonAction {
@@ -22,8 +24,13 @@ sealed interface ButtonAction {
     }
 
     companion object {
-        val all: List<ButtonAction> = MacroCatalog.all.map(::Fly) + None
+        fun allOf(flight: FlightType): List<ButtonAction> = MacroCatalog.of(flight).map(::Fly) + None
 
-        fun of(id: String?): ButtonAction? = all.find { it.id == id }
+        /** Null if [flight] has no such action. */
+        fun of(flight: FlightType, id: String?): ButtonAction? = allOf(flight).find { it.id == id }
+
+        /** Until the pilot chooses: the first macros of [flight], in order. */
+        fun defaultOf(flight: FlightType, button: SideButton): ButtonAction =
+            MacroCatalog.of(flight).getOrNull(SideButton.FOR_MACROS.indexOf(button))?.let(::Fly) ?: None
     }
 }

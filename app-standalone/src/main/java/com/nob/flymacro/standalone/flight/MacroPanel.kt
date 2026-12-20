@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.core.macro.FlightType
 import com.nob.flymacro.core.macro.LastFlights
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroPlan
@@ -37,7 +38,7 @@ class MacroPanel(
     private val demo: DemoDrone?,
     private val hasSideButtons: Boolean,
 ) {
-    private val preferences = MacroPreferences(activity)
+    private val preferences = MacroPreferences(activity, FlightType.POWER_LINES)
     private val lastFlights = (demo != null).let { isDemo ->
         LastFlights(preferences.flightsM(isDemo)) { preferences.setFlightsM(isDemo, it) }
     }

@@ -2,21 +2,20 @@ package com.nob.flymacro.standalone.macros
 
 import android.content.Context
 import androidx.core.content.edit
-import com.nob.flymacro.core.macro.CrossLine
-import com.nob.flymacro.core.macro.FollowLine
+import com.nob.flymacro.core.macro.FlightType
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Setting
 import com.nob.flymacro.core.macro.SettingValues
 import com.nob.flymacro.standalone.controller.SideButton
 
-/** What the pilot chose in the macros manager. Kept when the app closes. */
-class MacroPreferences(context: Context) {
+/** What the pilot chose in the macros manager for one type of [flight]. Kept when the app closes. */
+class MacroPreferences(context: Context, private val flight: FlightType) {
     private val saved = context.applicationContext.getSharedPreferences("macros", Context.MODE_PRIVATE)
 
     fun actionOf(button: SideButton): ButtonAction =
-        ButtonAction.of(saved.getString(nameOf(button), null)) ?: DEFAULT_ACTIONS[button] ?: ButtonAction.None
+        ButtonAction.of(flight, saved.getString(nameOf(flight, button), null)) ?: ButtonAction.defaultOf(flight, button)
 
-    fun setAction(button: SideButton, action: ButtonAction) = saved.edit { putString(nameOf(button), action.id) }
+    fun setAction(button: SideButton, action: ButtonAction) = saved.edit { putString(nameOf(flight, button), action.id) }
 
     fun valuesOf(type: MacroType): SettingValues {
         val chosen = type.settings.filter { saved.contains(nameOf(type, it)) }
@@ -37,13 +36,12 @@ class MacroPreferences(context: Context) {
         saved.edit { putString(flightsName(isDemo), lengthsM.joinToString(" ")) }
 
     private fun flightsName(isDemo: Boolean) = if (isDemo) "flights.demo" else "flights"
-    private fun nameOf(button: SideButton) = "button.${button.name}"
     private fun nameOf(type: MacroType, setting: Setting) = "setting.${type.id}.${setting.id}"
 
-    private companion object {
-        val DEFAULT_ACTIONS = mapOf(
-            SideButton.R1 to ButtonAction.Fly(CrossLine),
-            SideButton.R2 to ButtonAction.Fly(FollowLine),
-        )
+    companion object {
+        /** Never change these names. Power lines came first, so its buttons were saved without a type. */
+        internal fun nameOf(flight: FlightType, button: SideButton) = when (flight) {
+            FlightType.POWER_LINES -> "button.${button.name}"
+        }
     }
 }

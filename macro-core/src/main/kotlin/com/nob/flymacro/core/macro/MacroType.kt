@@ -6,9 +6,12 @@ import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
 import kotlin.math.min
 
-/** The macros of the app. To add one, write its class and add it here: the manager and the buttons read this list. */
+/** The macros of the app. To add one, write its class and add it here: the manager and the buttons read these lists. */
 object MacroCatalog {
-    val all: List<MacroType> = listOf(CrossLine, FollowLine)
+    /** Those of one type of flight. The first ones go on the R buttons until the pilot chooses. */
+    fun of(type: FlightType): List<MacroType> = when (type) {
+        FlightType.POWER_LINES -> listOf(CrossLine, FollowLine)
+    }
 }
 
 /** What the pilot can choose: describes a macro and prepares its flights. Usually the companion of the macro. */

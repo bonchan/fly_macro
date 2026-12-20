@@ -1,7 +1,10 @@
 package com.nob.flymacro.standalone.macros
 
 import com.nob.flymacro.core.macro.CrossLine
+import com.nob.flymacro.core.macro.FlightType
+import com.nob.flymacro.core.macro.FollowLine
 import com.nob.flymacro.core.macro.MacroCatalog
+import com.nob.flymacro.standalone.controller.SideButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -10,14 +13,30 @@ import org.junit.Test
 class ButtonActionTest {
     @Test
     fun `offers every macro, and finds what was saved`() {
-        assertTrue(ButtonAction.all.containsAll(MacroCatalog.all.map { ButtonAction.Fly(it) }))
-        for (action in ButtonAction.all) assertEquals(action, ButtonAction.of(action.id))
-        assertEquals(ButtonAction.Fly(CrossLine), ButtonAction.of("cross-line"))
+        for (flight in FlightType.entries) {
+            val all = ButtonAction.allOf(flight)
+            assertTrue(all.containsAll(MacroCatalog.of(flight).map { ButtonAction.Fly(it) }))
+            for (action in all) assertEquals(action, ButtonAction.of(flight, action.id))
+        }
+        assertEquals(ButtonAction.Fly(CrossLine), ButtonAction.of(FlightType.POWER_LINES, "cross-line"))
+    }
+
+    @Test
+    fun `power lines keeps its buttons, also those already saved`() {
+        val buttons = listOf(SideButton.R1, SideButton.R2, SideButton.R3)
+        assertEquals(
+            listOf(ButtonAction.Fly(CrossLine), ButtonAction.Fly(FollowLine), ButtonAction.None),
+            buttons.map { ButtonAction.defaultOf(FlightType.POWER_LINES, it) },
+        )
+        assertEquals(
+            listOf("button.R1", "button.R2", "button.R3"),
+            buttons.map { MacroPreferences.nameOf(FlightType.POWER_LINES, it) },
+        )
     }
 
     @Test
     fun `ignores macros that no longer exist`() {
-        assertNull(ButtonAction.of("mark-line"))
-        assertNull(ButtonAction.of(null))
+        assertNull(ButtonAction.of(FlightType.POWER_LINES, "mark-line"))
+        assertNull(ButtonAction.of(FlightType.POWER_LINES, null))
     }
 }

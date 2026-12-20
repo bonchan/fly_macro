@@ -2,14 +2,36 @@ package com.nob.flymacro.core.macro
 
 import com.nob.flymacro.core.drone.DroneLimits
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MacroCatalogTest {
+    /** Two types of flight can share a macro. */
+    private val all = FlightType.entries.flatMap(MacroCatalog::of).distinct()
+
+    @Test
+    fun `each type of flight has its macros`() {
+        assertEquals(listOf(CrossLine, FollowLine), MacroCatalog.of(FlightType.POWER_LINES))
+    }
+
+    @Test
+    fun `finds the type of flight that was saved`() {
+        for (type in FlightType.entries) assertEquals(type, FlightType.of(type.id))
+        assertEquals("the app saved this one", FlightType.POWER_LINES, FlightType.of("power-lines"))
+        assertNull(FlightType.of("no longer exists"))
+        assertNull(FlightType.of(null))
+    }
+
+    @Test
+    fun `what the app saved keeps its meaning`() {
+        assertEquals(listOf("cross-line", "follow-line"), listOf(CrossLine, FollowLine).map { it.id })
+    }
+
     @Test
     fun `every macro and setting has its own id`() {
-        val macros = MacroCatalog.all.map { it.id }
+        val macros = all.map { it.id }
         assertEquals(macros.distinct(), macros)
-        for (macro in MacroCatalog.all) {
+        for (macro in all) {
             val settings = macro.settings.map { it.id }
             assertEquals(macro.id, settings.distinct(), settings)
         }
