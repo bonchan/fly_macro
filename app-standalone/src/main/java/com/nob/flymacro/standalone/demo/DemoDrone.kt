@@ -86,6 +86,7 @@ data class DemoCamera(
 class DemoDrone(val scene: DemoScene) : DroneSource {
     val limits = limitsOf(M300)
     private val flight = SimulatedDrone(scene.home.latitude, scene.home.longitude, limits)
+        .apply { heightLimitM = scene.heightLimitM }
 
     /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
     private val values = ConcurrentHashMap<String, BehaviorProcessor<Any>>()
@@ -160,6 +161,9 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         if (nameOf(key) == nameOf(KeyTools.createKey(FlightControllerKey.KeyGoHomeHeight))) {
             flight.returnHeightM = (value as Int).toDouble()
         }
+        if (nameOf(key) == nameOf(KeyTools.createKey(FlightControllerKey.KeyHeightLimit)) && flight.heightLimitM != null) {
+            flight.heightLimitM = (value as Int).toDouble()
+        }
         if (nameOf(key) == nameOf(KeyTools.createKey(CameraKey.KeyCameraZoomRatios))) {
             zoomGoal = value as Double
         } else {
@@ -224,7 +228,7 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         publish(FlightControllerKey.KeyHomeLocation, home)
         publish(FlightControllerKey.KeyTakeoffLocationAltitude, 0.0)
         publish(FlightControllerKey.KeyGoHomeHeight, flight.returnHeightM.toInt())
-        publish(FlightControllerKey.KeyHeightLimit, 120)
+        publish(FlightControllerKey.KeyHeightLimit, (flight.heightLimitM ?: USUAL_LIMIT_M).toInt())
         publish(FlightControllerKey.KeyGPSSatelliteCount, 18)
         publish(FlightControllerKey.KeyGPSSignalLevel, GPSSignalLevel.LEVEL_5)
         publish(FlightControllerKey.KeyLowBatteryWarningThreshold, 30)
@@ -489,6 +493,9 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
             CameraVideoStreamSourceType.ZOOM_CAMERA,
             CameraVideoStreamSourceType.INFRARED_CAMERA,
         )
+
+        /** What DJI's widgets show for scenes without a limit. */
+        private const val USUAL_LIMIT_M = 120.0
 
         private const val TAG = "DemoDrone"
         private const val STEP_MS = 50L

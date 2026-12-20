@@ -5,6 +5,7 @@ import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.drone.Leg
 import com.nob.flymacro.core.drone.LocalFrame
 import com.nob.flymacro.core.drone.LocalPoint
+import com.nob.flymacro.core.drone.compassName
 import com.nob.flymacro.core.lines.Direction
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -12,7 +13,6 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
-import kotlin.math.sin
 
 /**
  * Flies along a power line, as far to its side as the drone is at the start. First it turns the nose to where the pilot
@@ -121,9 +121,6 @@ class FollowLine private constructor(
     /** Slower where it is steep, because drones climb and descend slowly. */
     private fun topSpeed(leg: Leg) = min(speedMps, CLIMB_MPS / abs(leg.slope))
 
-    /** A fast drone that turns sharply leaves its path. */
-    private fun speedWhileTurning(turnDeg: Double) = SIDE_STEP_MPS / sin(Math.toRadians(abs(turnDeg).coerceAtMost(90.0)))
-
     /** Slower for sharper corners, so the drone does not cut or miss them, and zero at the end. */
     private fun cornerSpeed(): Double {
         val next = legs.getOrNull(current + 1) ?: return 0.0
@@ -157,8 +154,6 @@ class FollowLine private constructor(
         private const val DISTANCE_OK_M = 0.3
         private const val CORNER_M = 0.5
         private const val MIN_CORNER_MPS = 0.5
-        private const val SIDE_STEP_MPS = 1.5
-        private const val CLIMB_MPS = 2.5
         private const val LEG_LIMIT_MS = 20_000L
         private const val TURN_LIMIT_MS = 20_000L
         private const val TURN_OK_DEG = 1.5
@@ -168,7 +163,6 @@ class FollowLine private constructor(
         private const val MAX_SLOPE = 0.7
         private const val MIN_LENGTH_M = 5.0
         private const val MAX_CORNER_DEG = 100.0
-        private val COMPASS = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
         private const val SAME_PLACE_M = 1.0
 
         override fun plan(situation: Situation, values: SettingValues): MacroPlan {
@@ -217,7 +211,7 @@ class FollowLine private constructor(
                 macro.lengthM < MIN_LENGTH_M -> MacroPlan.NotReady("The line turns too sharply to follow from here")
                 legs.any { abs(it.slope) > MAX_SLOPE } -> MacroPlan.NotReady("The line is too steep")
                 else -> {
-                    val way = COMPASS[(legs.first().courseDeg / 45).roundToInt() % COMPASS.size]
+                    val way = compassName(legs.first().courseDeg)
                     val level = if (line.hasHeights) "" else ", level"
                     val usual = if (endsAtLimit && usualM != null) " as usual" else ""
                     MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m $way$usual, ${sideM.roundToInt()} m from its side$level")

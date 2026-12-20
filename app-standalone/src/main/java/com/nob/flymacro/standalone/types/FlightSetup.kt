@@ -12,6 +12,7 @@ import com.nob.flymacro.core.macro.Situation
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoScene
 import com.nob.flymacro.standalone.lines.PowerLines
+import com.nob.flymacro.standalone.wall.WallScan
 import dji.v5.ux.map.MapWidget
 
 /** What a type of flight adds to the app. The first screen, the flight screen and demo mode are the same for all. */
@@ -29,6 +30,7 @@ interface FlightSetup {
 val FlightType.setup: FlightSetup
     get() = when (this) {
         FlightType.POWER_LINES -> PowerLines
+        FlightType.WALL -> WallScan
     }
 
 /** What the flight screen lends to the type of flight. */

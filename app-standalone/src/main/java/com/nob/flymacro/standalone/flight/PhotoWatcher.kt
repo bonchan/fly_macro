@@ -3,6 +3,7 @@ package com.nob.flymacro.standalone.flight
 import android.util.Log
 import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.inspection.Shot
+import com.nob.flymacro.standalone.dji.toGeoPoint
 import dji.sdk.keyvalue.key.CameraKey
 import dji.sdk.keyvalue.key.DJIKeyInfo
 import dji.sdk.keyvalue.key.FlightControllerKey
@@ -51,17 +52,13 @@ class PhotoWatcher(private val onPhoto: (Shot?) -> Unit) {
     private val GeneratedMediaFileInfo.identity get() = listOf(type, index, dir_no, file_no, fileSize)
 
     private fun shotNow(attitude: Attitude?): Shot {
-        val place = location?.takeIf { isReal(it.latitude) && isReal(it.longitude) }
         return Shot(
             timeMs = System.currentTimeMillis(),
-            position = GeoPoint(place?.latitude ?: Double.NaN, place?.longitude ?: Double.NaN, place?.altitude ?: 0.0),
+            position = location?.toGeoPoint() ?: GeoPoint(Double.NaN, Double.NaN, 0.0),
             cameraDeg = attitude?.yaw?.mod(360.0),
             tiltDeg = attitude?.pitch,
         )
     }
-
-    /** Without satellites, DJI says zero or nothing. */
-    private fun isReal(degrees: Double?) = degrees != null && degrees.isFinite() && degrees != 0.0
 
     fun stop() {
         listening.dispose()
