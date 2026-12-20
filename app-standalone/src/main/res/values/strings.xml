@@ -116,6 +116,7 @@
     <string name="move_point">Move %1$s</string>
     <string name="show_wall">Show wall</string>
     <string name="tap_the_map">Tap the map where %1$s goes</string>
+    <string name="tap_the_map_new">Tap the map where the new point goes</string>
     <string name="point_set">%1$s is set, at %2$d m. Change its height with − and +</string>
     <string name="point_height">%1$s  %2$d m</string>
     <string name="point_lower">Lower</string>

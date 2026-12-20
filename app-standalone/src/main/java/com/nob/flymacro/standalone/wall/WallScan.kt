@@ -48,8 +48,13 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
     private val movePoint: TextView
     private val showWall: View
 
-    /** The next tap on the map puts this point there, new or not. Null to select points instead. */
-    private var placing: String? = null
+    /** What the next tap on the map does. Null to select points. */
+    private var placing: Placing? = null
+
+    private sealed interface Placing {
+        object New : Placing
+        data class Move(val name: String) : Placing
+    }
 
     /** The macro that flies now. */
     private var flying: WallFlight? = null
@@ -63,8 +68,8 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
         movePoint = screen.mapButtons.findViewById(R.id.move_point)
         showWall = screen.mapButtons.findViewById(R.id.show_wall)
 
-        addPoint.setOnClickListener { if (isPlacingNew) place(null) else startPlacing(store.wall.nextName) }
-        movePoint.setOnClickListener { if (isMoving) place(null) else startPlacing(store.wall.selected?.name) }
+        addPoint.setOnClickListener { startPlacing(Placing.New) }
+        movePoint.setOnClickListener { store.wall.selected?.let { startPlacing(Placing.Move(it.name)) } }
         showWall.setOnClickListener {
             screen.stopFollowingDrone()
             onMap.goToWall()
@@ -78,7 +83,7 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
         onMap.show(wall)
         panel.show(wall)
         showWall.isVisible = wall.points.isNotEmpty()
-        place(placing.takeIf { !isMoving || it == wall.selected?.name })
+        place(placing.takeIf { it !is Placing.Move || it.name == wall.selected?.name })
     }
 
     private fun say(text: Int, vararg values: Any) = screen.show(activity.getString(text, *values))
@@ -107,8 +112,13 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
     }
 
     private fun add(place: GeoPoint) {
-        val name = store.wall.nextName ?: return say(R.string.no_more_points)
-        if (edit { it.add(place) }) say(R.string.point_set, name, place.heightM.roundToInt())
+        if (store.wall.isFull) return say(R.string.no_more_points)
+        if (edit { it.add(place) }) sayWhereItIs()
+    }
+
+    /** Also its letter, because it depends on the place. */
+    private fun sayWhereItIs() {
+        store.wall.selected?.let { say(R.string.point_set, it.name, it.heightM.roundToInt()) }
     }
 
     override fun select(name: String) = store.update { it.toggle(name) }
@@ -123,10 +133,7 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
 
     override fun moveHere(name: String) {
         val place = placeOfDrone() ?: return
-        val isMoved = edit { wall ->
-            wall.change(name) { it.copy(latitude = place.latitude, longitude = place.longitude, heightM = place.heightM) }
-        }
-        if (isMoved) say(R.string.point_set, name, place.heightM.roundToInt())
+        if (edit { it.move(name, place) }) sayWhereItIs()
     }
 
     override fun remove(name: String) {
@@ -141,29 +148,30 @@ private class WallPart(private val screen: FlightScreen) : FlightPart, WallPanel
 
     //region The map
 
-    private val isMoving get() = store.wall.points.any { it.name == placing }
-    private val isPlacingNew get() = placing != null && !isMoving
-
-    private fun startPlacing(name: String?) {
+    /** The same button cancels it. */
+    private fun startPlacing(what: Placing) {
+        if (placing == what) return place(null)
         if (screen.isMacroRunning) return say(R.string.stop_macro_first)
-        place(name ?: return say(R.string.no_more_points))
-        say(R.string.tap_the_map, name)
+        if (what == Placing.New && store.wall.isFull) return say(R.string.no_more_points)
+        place(what)
+        if (what is Placing.Move) say(R.string.tap_the_map, what.name) else say(R.string.tap_the_map_new)
     }
 
-    private fun place(name: String?) {
-        placing = name
+    private fun place(what: Placing?) {
+        placing = what
         val selected = store.wall.selected
-        addPoint.setText(if (isPlacingNew) R.string.cancel else R.string.add_point)
+        addPoint.setText(if (what == Placing.New) R.string.cancel else R.string.add_point)
         movePoint.isVisible = selected != null
-        movePoint.text = activity.getString(if (isMoving) R.string.cancel else R.string.move_point, selected?.name)
+        movePoint.text = activity.getString(if (what is Placing.Move) R.string.cancel else R.string.move_point, selected?.name)
     }
 
     private fun tapMap(latitude: Double, longitude: Double, withinM: Double) {
-        val name = placing
-        when {
-            name == null -> store.wall.nearest(latitude, longitude, withinM)?.let { select(it.name) }
-            isMoving -> edit { wall -> wall.change(name) { it.copy(latitude = latitude, longitude = longitude) } }
-            else -> add(GeoPoint(latitude, longitude, usualHeightM()))
+        when (placing) {
+            null -> store.wall.nearest(latitude, longitude, withinM)?.let { select(it.name) }
+            Placing.New -> add(GeoPoint(latitude, longitude, usualHeightM()))
+            is Placing.Move -> store.wall.selected?.let { point ->
+                edit { it.move(point.name, GeoPoint(latitude, longitude, point.heightM)) }
+            }
         }
         place(null)
     }

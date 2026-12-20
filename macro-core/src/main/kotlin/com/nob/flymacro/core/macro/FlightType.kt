@@ -9,7 +9,7 @@ package com.nob.flymacro.core.macro
  */
 enum class FlightType(val id: String, val title: String) {
     POWER_LINES("power-lines", "Power lines"),
-    WALL("wall", "Wall");
+    WALL("wall", "Wall (beta)");
 
     companion object {
         fun of(id: String?): FlightType? = entries.find { it.id == id }

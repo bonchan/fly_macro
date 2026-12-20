@@ -42,7 +42,8 @@ Package `com.nob.flymacro.core`:
   wind. `ContinueWall` goes on with one that stopped, with the settings of now, and `GoToPoint` flies to one point at
   its own height. The three are a `WallFlight` along a different route. `StraightFlight` flies one straight line in
   any direction, and tells when the drone is stuck, for example at its own height limit.
-- `wall/`: `Wall` has the pilot's points, the wind and the place to continue from, and saves them as text.
+- `wall/`: `Wall` has the pilot's points, the wind and the place to continue from, and saves them as text. It gives the
+  points their letters, in the order of the path.
   `WallPasses` is the order of the points: where each pass goes, and when the wall ends.
 - `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
   knows what is hidden and selected. Selecting a line forgets the direction.
@@ -181,8 +182,9 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
 buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ
 files, inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and
-follow a line), the switcher for types of flight, and the wall for measuring gas, also in demo mode only. Not flown or
-tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
+follow a line), the switcher for types of flight, and the wall for measuring gas, also in demo mode only. The user tried
+the wall on the RC Plus 2 and wants it left as a beta for now. Not flown or tried with a real drone yet, the laser and the
+photos included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
@@ -190,7 +192,8 @@ Later: what the thermal lens sees, as a frame over the wide video. Let the pilot
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
 ### Plan: flight types
-Power lines and wall are done, in demo mode. The odometer is next. Each one gets its own branch, and its own demo scene.
+Power lines are done and the wall is a beta, both in demo mode. The odometer is next. Each one gets its own branch, and
+its own demo scene.
 
 For all of them:
 - Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
@@ -199,7 +202,9 @@ For all of them:
 - A macro never resumes by itself after a crash: the app offers to continue, and the pilot presses.
 
 Wall, for measuring gas across a "wall" of air. Only the sensor matters there, not the camera. How it works now:
-- The wall has at least two points that are on. Their order is that of the alphabet, and letters never change.
+- The wall has at least two points that are on. They are one path, always named A, B, C and so on without gaps. A new
+  point goes at the end, unless the path is clearly shorter with it somewhere else: next to A it becomes A if it is
+  outside the path, and B if it is inside. The others then get new letters, also when one is removed or passes another.
 - Going up always starts at the first point that is on. Going down (a negative rise) starts at the height of the
   drone, at the closest end, and ends with a pass at the heights of the points. To come back down in the middle of a
   wall: stop, change the rise, and continue.
