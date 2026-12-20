@@ -51,10 +51,7 @@ class DemoVideoView(
         val isThermal = !fpv && view.lens == CameraVideoStreamSourceType.INFRARED_CAMERA
         val colours = if (isThermal) thermal else daylight
         val focal = pictureWidth / 2 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
-        perspective = Perspective(
-            Point(view.northM, view.eastM, view.heightM), view.headingDeg + view.yawDeg, view.pitchDeg,
-            focal, pictureWidth, pictureHeight,
-        )
+        perspective = perspectiveWith(focal)
         line = (pictureWidth / 600).toFloat()
 
         canvas.drawColor(Color.BLACK)
@@ -71,6 +68,11 @@ class DemoVideoView(
         drawBeams(canvas, colours)
         postInvalidateDelayed(FRAME_MS)
     }
+
+    private fun perspectiveWith(focal: Double) =
+        Perspective(eye, view.headingDeg + view.yawDeg, view.pitchDeg, focal, pictureWidth, pictureHeight)
+
+    private val eye get() = Point(view.northM, view.eastM, view.heightM)
 
     private fun drawGround(canvas: Canvas, colours: Colours) {
         paint.color = colours.grid
@@ -89,7 +91,7 @@ class DemoVideoView(
 
     /** [only] replaces their own colours. */
     private fun drawFaces(canvas: Canvas, only: Colours?) {
-        for (face in drone.scene.faces.farthestFirst(Point(view.northM, view.eastM, view.heightM))) {
+        for (face in drone.scene.faces.farthestFirst(eye)) {
             val spots = perspective.outline(face)
             if (spots.isEmpty()) continue
             outline.rewind()

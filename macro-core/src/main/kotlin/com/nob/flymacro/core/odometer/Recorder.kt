@@ -25,10 +25,9 @@ class Recorder {
             if (connected) return
             goal = null
             hasFailed = false
-            isRecording = false
-            isInVideoMode = false
         }
 
+    /** The camera only reports changes, so this and [isRecording] stay as they were while it is away. */
     var isInVideoMode = false
 
     var isRecording = false

@@ -36,7 +36,7 @@
     <!-- Odometer -->
     <string name="camera_left">Left camera</string>
     <string name="with_dials">%1$s · dials</string>
-    <string name="dials_moved">The dials and the angle buttons now move this one: %1$s</string>
+    <string name="dials_moved">Dials and angle buttons: %1$s</string>
     <string name="dials_failed">The dials did not change camera</string>
     <string name="aim_pitch">pitch</string>
     <string name="aim_yaw">yaw</string>
@@ -45,6 +45,7 @@
     <string name="aim_saved">saved</string>
     <string name="aim_degrees">%1$.1f°</string>
     <string name="aim_unknown">–</string>
+    <string name="no_camera">No camera is connected</string>
     <string name="record_both">● Record both</string>
     <string name="record_stop">■ Stop recording</string>
     <string name="recording">● REC %1$02d:%2$02d</string>

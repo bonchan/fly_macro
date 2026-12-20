@@ -400,9 +400,8 @@ class FlightActivity : AppCompatActivity() {
         val showsPayload = camera != null && !camera.isForFlying
 
         smallVideo.isVisible = cameras.sources.small != null || sideBySide != null
-        cameraWidgets.forEach { it.isVisible = showsPayload && !mapIsLarge }
-        // It takes photos and videos with one camera, and two side by side record together.
-        if (sideBySide != null) cameraControls.isVisible = false
+        // DJI's photo and video button is for one camera, and two side by side record together.
+        cameraWidgets.forEach { it.isVisible = showsPayload && !mapIsLarge && (sideBySide == null || it !== cameraControls) }
         colourBands.isVisible = showsPayload && !mapIsLarge && CameraUtil.isSupportForNDVI(lens)
         fpvDisplay.isVisible = camera != null && !showsPayload && !mapIsLarge
         // DJI's name is misleading: "true" shows speed and height here. The FPV display has its own.

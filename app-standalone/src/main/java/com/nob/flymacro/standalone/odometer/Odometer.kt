@@ -55,6 +55,7 @@ private class OdometerPart(private val screen: FlightScreen) : FlightPart {
         activity.layoutInflater.inflate(R.layout.panel_odometer, screen.panel)
         recordButton = screen.panel.findViewById(R.id.record)
         recordButton.setOnClickListener {
+            if (both.none { it.device.recorder.isConnected }) screen.show(activity.getString(R.string.no_camera))
             recorders.press(SystemClock.elapsedRealtime())
             refresh()
         }

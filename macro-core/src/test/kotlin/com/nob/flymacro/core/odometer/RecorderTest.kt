@@ -154,5 +154,7 @@ class RecorderTest {
         left.isConnected = false
         assertEquals(State.NOT_CONNECTED, left.state)
         assertEquals(false, two.isOn)
+        left.isConnected = true
+        assertEquals("it went on without the link", State.RECORDING, left.state)
     }
 }

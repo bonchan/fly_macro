@@ -24,8 +24,9 @@ Package `com.nob.flymacro.core`:
 - `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values, those of DJI's normal mode.
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
+- `drone/SimulatedCamera`: where one camera of the simulated drone points. The drone has one, and demo mode adds another.
 - `drone/LocalFrame`: coordinates to metres and back, and `Leg`, a straight piece of a line or route.
-- `macro/FlightType`: what the pilot flies for. Only power lines for now.
+- `macro/FlightType`: what the pilot flies for. Power lines and odometer for now.
 - `macro/MacroType`: `MacroCatalog` (the macros of each type of flight), and how a macro describes itself: name, settings,
   and `plan()`.
 - `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
@@ -43,12 +44,14 @@ Package `com.nob.flymacro.core`:
   for the closest line, wherever the camera looks, and `Coverage` says when the line between two photos is done. Photos at
   a tower shared by two lines count for both. `InspectionFolder` keeps each one in a text file that only grows, so there is
   no database. `Reports` makes the Excel and KML exports, `Workbook` writes Excel files.
+- `odometer/`: `OdometerConfig` has the saved angles and laser distances, as text. `Recorder` starts and stops one camera
+  and only believes what the camera reports, and `TwoRecorders` does it with both.
 - `web/`: `WebServer` and `page.html` (in `resources`), to manage lines and inspections from a computer. Open pages
   hear about changes and about the end through `/api/changes`.
 
 To add a macro: write its class with a companion that is its `MacroType`, like `CrossLine`, and add it to `MacroCatalog`.
 The manager, the buttons and the saved settings pick it up from there. Never change the id of a macro or a setting.
-If it needs to know something new, add it to `Situation`.
+If it needs to know something new, add it to `Situation`. A type of flight can have none, like the odometer.
 
 ### Reading app-standalone
 Package `com.nob.flymacro.standalone`:
@@ -62,7 +65,8 @@ Package `com.nob.flymacro.standalone`:
   the top speed of each drone, 15 m/s when it is not known.
 - `flight/FlightActivity`: the flight screen, the same for every type of flight, based on DJI's `DefaultLayoutActivity`.
   `CameraViews` decides what the camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to
-  the video.
+  the video. A type of flight with `sideBySide` gets two large videos instead: the buttons, the zoom and DJI's widgets
+  then work on the one the pilot chose (`CameraSwitcher.controlled`).
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
   R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
   button on screen: keep it that way. `ThumbButton` is the small stick that DJI calls 5D: up and down jump to
@@ -78,7 +82,8 @@ Package `com.nob.flymacro.standalone`:
   what the camera has. `ZoomFrame` draws it over the wide video, like DJI Pilot: yellow until the lens gets there, then
   green. With the zoom lens there is DJI's zoom bar instead. Photos are 4:3 and videos 16:9, with both lenses, so the
   frame changes shape with the camera's mode.
-- `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now.
+- `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now. `dji/DjiGimbal`
+  turns any camera.
 - `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
   photo, because DJI reports every file of it, and the last one again when the drone connects.
 - `lines/`: what is only for power lines, and `PowerLines`, its `FlightSetup`. `LineStore` keeps the lines and what the
@@ -86,10 +91,14 @@ Package `com.nob.flymacro.standalone`:
   10 minutes without use, or if the drone flies.
 - `lines/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped. Arrows
   show the direction, and green is what the inspection in use has done.
+- `odometer/`: `Odometer`, its `FlightSetup`, has what is over the two videos and the buttons below them. `OdometerCamera`
+  is one of the two cameras: its angles, laser and recording.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video draws
   and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the selected
-  line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
+  line, or a made-up one if there is none. `DemoRoad` is that of the odometer: a road with boxes as cars, and a second
+  camera on the drone. `Perspective` is the geometry of the demo video. The left dial tilts the camera and the right dial
+  turns it. A switch in the hidden settings makes the second camera refuse to record.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
 - Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
@@ -169,7 +178,8 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
 buttons), the L/R buttons, hidden settings, demo mode, the laser, the macros manager, lines from KML and KMZ files,
 inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and follow a
-line), and the switcher for types of flight. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
+line), the switcher for types of flight, and the odometer, which the user has not tried on the controller yet. Not flown
+or tried with a real drone yet, the laser, the photos and the two cameras included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
@@ -177,8 +187,7 @@ Later: what the thermal lens sees, as a frame over the wide video. Let the pilot
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
 ### Plan: flight types
-Next to power lines, the pilot will choose between wall and odometer. The switcher is ready for them: see `types/`. Each
-one gets its own branch, and its own demo scene.
+Next to power lines there is the odometer, in demo mode. The wall is on its own branch. Each one gets its own demo scene.
 
 For all of them:
 - Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
@@ -197,11 +206,21 @@ Wall, for photogrammetry of a real wall, or for measuring gas across a "wall" of
   limit, how the drone gets to a point without hitting something, and for photogrammetry, how the camera looks at the wall
   with the nose in the wind (the Matrice 4TD may not turn its camera that far) and how often it takes photos.
 
-Odometer, two separate cameras with different lenses:
-- One button starts recording on both, and stops both. A second of difference is fine. Show clearly if one did not start.
-- Settings: the laser distance, and the pitch and yaw of each camera.
-- Good to have: both videos on screen at once. Check that the M300 sends both.
-- To ask: whether the laser distance is one that the pilot must fly to, or only a check.
+Odometer, two separate cameras with different lenses, to film cars from the side and from behind. How it works now:
+- It has no macros. The pilot flies, and the app points and records with both cameras.
+- One button records with both, or stops whatever records. It puts them in video mode first, and they wait up to 2.5
+  seconds for each other. If one does not start within 6 seconds, the other goes on and a red button over its video starts
+  only that one. A camera that loses the link and comes back shows what it last reported.
+- There is one config, for demo mode and real drones: the pitch, yaw and laser distance of each camera. Until the pilot
+  saves another, it is left -45, 0 and 60 m, and right -45, 40 and 90 m. The yaw is from the drone's nose.
+- The saved laser distance is only shown next to the one measured now. A laser that measures nothing is saved without one.
+- Those defaults do not match on flat ground: from where the left one measures 60 m, the right one also does at 45 and 40,
+  and lands 10 m short of the road. At 28 and 58 it measures 90 m and sees it. `DemoRoadTest` has the figures.
+
+Odometer, still to do:
+- Ask whether the pilot must fly to the laser distance, and whether the app should then help, or if it is only a check.
+- Ask which cameras and lenses they use. The app only knows the zoom, not the lens of each camera.
+- The video does not focus or measure light where the pilot taps, because a tap chooses the camera.
 
 About the lines and inspections:
 - Only heights with `altitudeMode` absolute count. They are above sea level, so `FollowLine` only compares them with each
@@ -226,6 +245,13 @@ Check with a real drone:
 - That the laser turns on by itself and stays on while recording, taking photos and changing lens, and comes back after the
   camera restarts. The camera has two laser modes (`KeyLaserWorkMode`), and the app leaves it in the one it has: check that
   `KeyLaserMeasureEnabled` says it is on in DJI's default, `OPEN_ALWAYS`. If not, no distance shows.
+- The odometer, on the M300 with two cameras:
+  - That both videos show at once. If one stays black, try `ICameraStreamManager.enableStream`.
+  - That both cameras record, how far apart they start, and what the record button of the controller does meanwhile.
+  - That both lasers stay on at once.
+  - That each camera turns to its pitch and yaw, and that the yaw is from the drone's nose. It may depend on the mode of
+    the gimbal (`KeyGimbalMode`). Also how far each can turn to the side.
+  - That the dials move the camera the pilot taps (`KeyControllingGimbal`), and the left one again after leaving.
 - That the video on screen is 4:3 in photo mode. `ZoomFrame` uses the size that the drone reports.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
