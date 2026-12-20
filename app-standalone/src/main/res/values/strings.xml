@@ -65,10 +65,12 @@
     <string name="new_inspection">New inspection</string>
     <string name="new_inspection_help">It gets the lines that the map shows now.</string>
     <plurals name="inspection_about">
-        <item quantity="one">Gets %1$d line, the one that the map shows now. Every photo marks the piece of line next to the drone as inspected.</item>
-        <item quantity="other">Gets %1$d lines, those that the map shows now. Every photo marks the piece of line next to the drone as inspected.</item>
+        <item quantity="one">Gets %1$d line, the one that the map shows now. Every photo counts for the line closest to the drone.</item>
+        <item quantity="other">Gets %1$d lines, those that the map shows now. Every photo counts for the line closest to the drone.</item>
     </plurals>
     <string name="inspection_name">Name</string>
+    <string name="tower_span">Longest distance between towers</string>
+    <string name="tower_span_help">The line between two towers with photos is done, unless they are farther apart: then one is missing. With 0, only what each photo covers is done.</string>
     <string name="photo_covers">Each photo covers</string>
     <string name="photo_covers_help">Metres of line, half to each side of the drone</string>
     <string name="metres_unit">m</string>

@@ -27,7 +27,7 @@ class InspectionFolder(private val folder: File) {
     fun create(
         name: String,
         lines: List<PowerLine>,
-        photoCoversM: Double,
+        coverage: Coverage,
         isDemo: Boolean,
         nowMs: Long,
         waiting: List<WaitingPhoto> = emptyList(),
@@ -35,10 +35,13 @@ class InspectionFolder(private val folder: File) {
         folder.mkdirs()
         val id = generateSequence(nowMs) { it + 1 }.first { !fileOf("$it").exists() }.toString()
         val cleanName = name.trim().take(MAX_NAME).ifEmpty { "Inspection" }
-        val empty = Inspection(id, cleanName, nowMs, isDemo, photoCoversM, lines)
-        val photos = waiting.map { empty.photoOf(it.shot, it.selectedLineId) }.filter { it.lineId != null }
-        val inspection = empty.copy(photos = photos)
-        val text = FORMAT + recordOf(inspection) + lines.joinToString("") { recordOf(it) } + photos.joinToString("") { recordOf(it) }
+        val empty = Inspection(id, cleanName, nowMs, isDemo, coverage, lines)
+        val inspection = waiting.fold(empty) { inspection, (shot, selectedLineId) ->
+            val photo = inspection.photoOf(shot, selectedLineId)
+            if (photo.lineId == null) inspection else inspection.copy(photos = inspection.photos + photo)
+        }
+        val text = FORMAT + recordOf(inspection) + lines.joinToString("") { recordOf(it) } +
+            inspection.photos.joinToString("") { recordOf(it) }
         val unfinished = File(folder, "$id.part")
         try {
             write(unfinished, text)
@@ -55,7 +58,7 @@ class InspectionFolder(private val folder: File) {
         return inspection.copy(photos = inspection.photos + photo)
     }
 
-    /** Saves another name or [Inspection.photoCoversM]. @throws IOException if there is no room */
+    /** Saves another name or [Inspection.coverage]. @throws IOException if there is no room */
     fun update(changed: Inspection): Inspection {
         write(fileOf(changed.id), recordOf(changed))
         return changed
@@ -77,7 +80,8 @@ class InspectionFolder(private val folder: File) {
 
     //region The records
 
-    private fun recordOf(inspection: Inspection) = inspection.run { record(INSPECTION, name, createdMs, isDemo, photoCoversM) }
+    private fun recordOf(inspection: Inspection) =
+        inspection.run { record(INSPECTION, name, createdMs, isDemo, coverage.photoM, coverage.spanM) }
 
     private fun recordOf(line: PowerLine) = record(
         LINE, line.id, line.name, line.folder, line.hasHeights,
@@ -120,10 +124,12 @@ class InspectionFolder(private val folder: File) {
                 // A damaged record must not hide the rest.
             }
         }
-        val (name, createdMs, isDemo, photoCoversM) = about ?: return null
+        val (name, createdMs, isDemo, photoM) = about ?: return null
+        // The first inspections did not have it.
+        val spanM = about.getOrNull(4)?.toDoubleOrNull() ?: Coverage.usual(isDemo.toBoolean()).spanM
         return Inspection(
             id = file.name.removeSuffix(EXTENSION),
-            name, createdMs.toLong(), isDemo.toBoolean(), photoCoversM.toDouble(), lines, photos,
+            name, createdMs.toLong(), isDemo.toBoolean(), Coverage(photoM.toDouble(), spanM), lines, photos,
         )
     }
 

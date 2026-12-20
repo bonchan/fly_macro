@@ -1,5 +1,6 @@
 package com.nob.flymacro.core.web
 
+import com.nob.flymacro.core.inspection.Coverage
 import com.nob.flymacro.core.inspection.Inspection
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.inspection.toExcel
@@ -44,14 +45,17 @@ interface InspectionLibrary {
     /** How many photos a new one can start with, because they were taken when no inspection could get them. */
     val waitingPhotos: Int
 
+    /** What to offer for a new one. */
+    val nextCoverage: Coverage
+
     /** Starts one with the lines that the map shows, and maybe the waiting photos. Returns why it could not, or null. */
-    fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String?
+    fun create(name: String, coverage: Coverage, withWaiting: Boolean): String?
 
     /** Gives the photos to this one from now on, or to none. */
     fun use(id: String?)
 
     /** Returns why it could not, or null. */
-    fun setPhotoCovers(id: String, photoCoversM: Double): String?
+    fun setCoverage(id: String, coverage: Coverage): String?
     fun delete(id: String)
 }
 
@@ -176,11 +180,13 @@ class WebServer(
 
     private fun answerAboutInspections(request: Request): Answer {
         val method = request.method
-        val covers = request.query["covers"]?.toDoubleOrNull()?.takeIf { it in Inspection.PHOTO_COVERS_M }
+        val photoM = request.query["photo"]?.toDoubleOrNull()?.takeIf { it in Coverage.PHOTO_M }
+        val spanM = request.query["span"]?.toDoubleOrNull()?.takeIf { it in Coverage.SPAN_M }
+        fun changed(old: Coverage) = Coverage(photoM ?: old.photoM, spanM ?: old.spanM)
         if (request.path.size == 2 && method == "POST") {
             val name = request.query["name"].orEmpty()
             val withWaiting = request.query["waiting"] == "true"
-            return done(inspections.create(name, covers ?: Inspection.USUAL_PHOTO_COVERS_M, withWaiting))
+            return done(inspections.create(name, changed(inspections.nextCoverage), withWaiting))
         }
 
         val inspection = inspections.inspections.all.find { it.id == request.path.getOrNull(2) }
@@ -191,7 +197,8 @@ class WebServer(
             method == "GET" && what == "kml" -> download("${inspection.name}.kml", inspection.toKml().byteInputStream())
             what != null -> Answer(404, "Not found")
             method == "DELETE" -> done { inspections.delete(inspection.id) }
-            method == "PUT" && covers != null -> done(inspections.setPhotoCovers(inspection.id, covers))
+            method == "PUT" && (photoM != null || spanM != null) ->
+                done(inspections.setCoverage(inspection.id, changed(inspection.coverage)))
             method == "PUT" && "current" in request.query ->
                 done { inspections.use(inspection.id.takeIf { request.query["current"] == "true" }) }
             else -> Answer(400, "Bad request")
@@ -292,6 +299,7 @@ class WebServer(
         val version = version()
         val map = library.map
         val waitingPhotos = inspections.waitingPhotos
+        val nextCoverage = inspections.nextCoverage
         val inspections = inspections.inspections
         return mapOf(
             "version" to version,
@@ -300,6 +308,8 @@ class WebServer(
             "shownLines" to map.lines.size,
             "files" to map.files.map { describe(it, map) },
             "waitingPhotos" to waitingPhotos,
+            "nextPhotoM" to nextCoverage.photoM,
+            "nextSpanM" to nextCoverage.spanM,
             "inspections" to inspections.all.map { describe(it, isCurrent = it.id == inspections.currentId) },
         )
     }
@@ -329,7 +339,8 @@ class WebServer(
         "createdMs" to inspection.createdMs,
         "isDemo" to inspection.isDemo,
         "isCurrent" to isCurrent,
-        "photoCoversM" to inspection.photoCoversM,
+        "photoM" to inspection.coverage.photoM,
+        "spanM" to inspection.coverage.spanM,
         "photos" to inspection.photos.size,
         "lengthM" to inspection.lengthM.toInt(),
         "doneM" to inspection.doneM.toInt(),
@@ -340,6 +351,7 @@ class WebServer(
                 "folder" to it.line.folder,
                 "lengthM" to it.line.lengthM.toInt(),
                 "percent" to it.percent,
+                "towers" to it.towers,
                 "photos" to it.photos.size,
             )
         },

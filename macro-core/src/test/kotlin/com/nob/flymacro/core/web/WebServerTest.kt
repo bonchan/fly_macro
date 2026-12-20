@@ -1,6 +1,7 @@
 package com.nob.flymacro.core.web
 
 import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.core.inspection.Coverage
 import com.nob.flymacro.core.inspection.Inspection
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.inspection.Photo
@@ -66,10 +67,11 @@ class WebServerTest {
         override var inspections = Inspections()
 
         override val waitingPhotos get() = inspections.waiting.size
+        override val nextCoverage get() = inspections.nextCoverage(isDemo = false)
 
-        override fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String? {
+        override fun create(name: String, coverage: Coverage, withWaiting: Boolean): String? {
             if (library.map.lines.isEmpty()) return "Show the lines first"
-            val new = Inspection("${inspections.all.size + 1}", name, 0, false, photoCoversM, library.map.lines)
+            val new = Inspection("${inspections.all.size + 1}", name, 0, false, coverage, library.map.lines)
             startedWithWaiting = withWaiting
             inspections = Inspections(listOf(new) + inspections.all, new.id)
             return null
@@ -79,8 +81,8 @@ class WebServerTest {
             inspections = inspections.copy(currentId = id)
         }
 
-        override fun setPhotoCovers(id: String, photoCoversM: Double): String? {
-            inspections = inspections.with(inspections.all.first { it.id == id }.copy(photoCoversM = photoCoversM))
+        override fun setCoverage(id: String, coverage: Coverage): String? {
+            inspections = inspections.with(inspections.all.first { it.id == id }.copy(coverage = coverage))
             return null
         }
 
@@ -178,21 +180,25 @@ class WebServerTest {
         val unready = ask("POST", "/api/inspections?name=a")
         assertEquals(422 to "Show the lines first", unready.status to unready.text)
         ask("PUT", "/api/files/a.kml", kml)
-        assertEquals(200, ask("POST", "/api/inspections?name=Red%20%C3%B1%2F1&covers=35").status)
+        assertEquals(200, ask("POST", "/api/inspections?name=Red%20%C3%B1%2F1&photo=35&waiting=true").status)
         val new = inspectionLibrary.inspections.current!!
-        assertEquals("Red ñ/1" to 35.0, new.name to new.photoCoversM)
+        assertEquals("Red ñ/1" to Coverage(35.0, 200.0), new.name to new.coverage)
+        assertTrue(startedWithWaiting)
         assertEquals(1, new.lines.size)
-        ask("POST", "/api/inspections?name=b&covers=-3")
-        assertEquals("a strange value is not used", 20.0, inspectionLibrary.inspections.current!!.photoCoversM, 0.0)
+        ask("POST", "/api/inspections?name=b&photo=-3&span=150")
+        assertEquals("the one before instead of a strange value", Coverage(35.0, 150.0), inspectionLibrary.inspections.current!!.coverage)
+        assertFalse(startedWithWaiting)
 
         val photo = Photo(Shot(0, GeoPoint(-38.0, -68.005, 40.0)), new.lines.single().id, 400.0)
         inspectionLibrary.inspections = inspectionLibrary.inspections.with(new.copy(photos = listOf(photo)))
         val text = ask("GET", "/api/state").text
         for (part in listOf("\"percent\":3", "\"doneM\":35", "\"isCurrent\":true", "\"shownLines\":1")) assertTrue(text, text.contains(part))
 
-        ask("PUT", "/api/inspections/1?covers=100")
+        ask("PUT", "/api/inspections/1?photo=100")
         assertEquals(11, inspectionLibrary.inspections.all.last().percent)
-        assertEquals(400, ask("PUT", "/api/inspections/1?covers=much").status)
+        ask("PUT", "/api/inspections/1?span=0")
+        assertEquals(Coverage(100.0, 0.0), inspectionLibrary.inspections.all.last().coverage)
+        assertEquals(400, ask("PUT", "/api/inspections/1?span=much").status)
         ask("PUT", "/api/inspections/1?current=true")
         assertEquals("1", inspectionLibrary.inspections.currentId)
         ask("PUT", "/api/inspections/1?current=false")

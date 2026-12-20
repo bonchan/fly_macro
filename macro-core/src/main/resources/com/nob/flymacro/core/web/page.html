@@ -40,6 +40,7 @@
   .bar div { height: 100%; background: var(--done); }
   .tag { border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; font-size: .8rem; }
   [hidden] { display: none !important; }
+  .settings { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
 </style>
 </head>
 <body>
@@ -61,11 +62,13 @@
   <h2>Inspections</h2>
   <form id="new">
     <input id="new-name" maxlength="60" required aria-label="Name of the inspection">
-    <label>Each photo covers <input id="new-covers" type="number" min="1" max="1000" step="1" value="20" required> m of line</label>
+    <label>Towers up to <input id="new-span" type="number" min="0" max="5000" step="1" required> m apart</label>
+    <label>Each photo covers <input id="new-photo" type="number" min="1" max="1000" step="1" required> m of line</label>
     <label id="new-waiting" hidden><input id="with-waiting" type="checkbox" checked> <span></span></label>
     <button>New inspection</button>
   </form>
   <p><small id="new-about"></small></p>
+  <p><small>The line between two towers with photos is done, unless they are farther apart than that: then one is missing. With 0, only what each photo covers is done.</small></p>
   <div id="inspections"></div>
 
   <h2>Lines and towers</h2>
@@ -190,6 +193,9 @@ function draw() {
   $('files').replaceChildren(...state.files.map(file => drawFile(file, filter)));
   if (!state.files.length) $('files').append(make('p', 'No files yet.'));
   $('new-about').textContent = 'It gets the lines that are shown now: ' + state.shownLines + '.';
+  // Only once, not to change what somebody is typing.
+  $('new-span').value ||= state.nextSpanM;
+  $('new-photo').value ||= state.nextPhotoM;
   $('new-waiting').hidden = !state.waitingPhotos;
   $('new-waiting').lastElementChild.textContent = 'Start with the photos already taken near them (' + photos(state.waitingPhotos) + ' waiting)';
   $('inspections').replaceChildren(...state.inspections.map(drawInspection));
@@ -251,22 +257,31 @@ function drawInspection(inspection) {
     remove,
   );
 
-  const covers = make('input', null, { type: 'number', min: 1, max: 1000, value: inspection.photoCoversM });
-  covers.onchange = () => covers.checkValidity() && covers.value && change('PUT', path + '?covers=' + covers.value);
-  const coversRow = make('label', 'Each photo covers ');
-  coversRow.append(covers, ' m of line');
+  const setting = (before, name, value, min, max, after) => {
+    const input = make('input', null, { type: 'number', min, max, value });
+    input.onchange = () => input.checkValidity() && input.value && change('PUT', path + '?' + name + '=' + input.value);
+    const label = make('label', before + ' ');
+    label.append(input, ' ' + after);
+    return label;
+  };
+  const settings = make('div', null, { className: 'settings' });
+  settings.append(
+    setting('Towers up to', 'span', inspection.spanM, 0, 5000, 'm apart'),
+    setting('Each photo covers', 'photo', inspection.photoM, 1, 1000, 'm of line'),
+  );
   const about = [
     inspection.percent + ' %',
     length(inspection.doneM) + ' of ' + length(inspection.lengthM),
     photos(inspection.photos),
     new Date(inspection.createdMs).toLocaleDateString(),
   ];
-  card.append(top, bar(inspection.percent), make('p', about.join(' · ')), coversRow);
+  card.append(top, bar(inspection.percent), make('p', about.join(' · ')), settings);
   const key = 'inspection ' + inspection.id;
   card.append(foldable('Lines (' + inspection.lines.length + ')', key, unfolded.has(key), () => inspection.lines.map(line => {
     const row = make('div', null, { className: 'row' });
     const text = make('span', line.name + ' ');
-    const more = [line.folder, line.percent + ' % of ' + length(line.lengthM), photos(line.photos)];
+    const more = [line.folder, line.percent + ' % of ' + length(line.lengthM),
+      line.towers && line.towers + (line.towers === 1 ? ' tower' : ' towers') + ' with photos', photos(line.photos)];
     text.append(make('small', more.filter(Boolean).join(' · ')));
     row.append(text);
     return row;
@@ -340,7 +355,7 @@ $('login').onsubmit = async event => {
 };
 $('new').onsubmit = async event => {
   event.preventDefault();
-  const query = '?name=' + encodeURIComponent($('new-name').value.trim()) + '&covers=' + $('new-covers').value +
+  const query = '?name=' + encodeURIComponent($('new-name').value.trim()) + '&span=' + $('new-span').value + '&photo=' + $('new-photo').value +
     '&waiting=' + (state.waitingPhotos > 0 && $('with-waiting').checked);
   if (await change('POST', '/api/inspections' + query)) say('The inspection is ready, and gets the photos from now on.');
 };

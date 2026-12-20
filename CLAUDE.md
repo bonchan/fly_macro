@@ -37,9 +37,10 @@ Package `com.nob.flymacro.core`:
   ended, because the macro may stop too soon and the pilot then moves on.
 - `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
   knows what is hidden and selected. Selecting a line forgets the direction.
-- `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo
-  inspects the piece of line next to the drone, wherever the camera looks. `InspectionFolder` keeps each one in a text
-  file that only grows, so there is no database. `Reports` makes the Excel and KML exports, `Workbook` writes Excel files.
+- `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo counts
+  for the closest line, wherever the camera looks, and `Coverage` says when the line between two photos is done. Photos at
+  a tower shared by two lines count for both. `InspectionFolder` keeps each one in a text file that only grows, so there is
+  no database. `Reports` makes the Excel and KML exports, `Workbook` writes Excel files.
 - `web/`: `WebServer` and `page.html` (in `resources`), to manage lines and inspections from a computer. Open pages
   hear about changes and about the end through `/api/changes`.
 
@@ -158,6 +159,8 @@ About the lines and inspections:
 - The app does not know how high the drone is above the wires, so `FollowLine` asks for distance to the side.
 - It does not check whether other lines cross the route.
 - Demo photos only count in inspections made in demo mode, and real ones in the others. Keep it that way.
+- The pilot's files have no towers and only the corners of each line, up to 4 km apart. So what is done is worked out from
+  the photos, and a tower without a photo shows as missing only if `Coverage.spanM` is close to the real distance.
 - Photos that no inspection can get wait in memory, and a new inspection can start with them.
 - The web page has no encryption: the code keeps people out, but whoever controls the network can read what is sent.
 
@@ -170,8 +173,8 @@ Check with a real drone: that every photo counts once in the inspection, also in
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.
 
-Still to ask the user: camera, RTK or not, how close over the wires `CrossLine` may pass (now 5 m), and whether the KML
-files have real wire heights.
+Still to ask the user: camera, RTK or not, how close over the wires `CrossLine` may pass (now 5 m), whether the KML
+files have real wire heights, and the longest distance between towers (now 200 m for real inspections).
 
 ## Credits
 Built by nob with help from Claude (Anthropic).

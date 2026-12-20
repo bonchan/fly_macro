@@ -38,6 +38,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:hint="@string/tower_span"
+            app:helperText="@string/tower_span_help"
+            app:suffixText="@string/metres_unit">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/tower_span"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="flagNoExtractUi"
+                android:inputType="number"
+                android:maxLength="4" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:hint="@string/photo_covers"
             app:helperText="@string/photo_covers_help"
             app:suffixText="@string/metres_unit">

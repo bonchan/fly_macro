@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.nob.flymacro.core.inspection.Coverage
 import com.nob.flymacro.core.inspection.Inspection
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.lines.LineFile
@@ -238,11 +239,14 @@ class LinesActivity : AppCompatActivity() {
         val lines = LineStore.map.lines.size
         val view = layoutInflater.inflate(R.layout.dialog_inspection, null)
         val name = view.findViewById<TextView>(R.id.inspection_name)
+        val span = view.findViewById<TextView>(R.id.tower_span)
         val covers = view.findViewById<TextView>(R.id.photo_covers)
         view.findViewById<TextView>(R.id.inspection_about).text =
             resources.getQuantityString(R.plurals.inspection_about, lines, lines)
         name.text = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())
-        covers.text = Inspection.USUAL_PHOTO_COVERS_M.toInt().toString()
+        val usual = InspectionStore.nextCoverage
+        span.text = usual.spanM.toInt().toString()
+        covers.text = usual.photoM.toInt().toString()
         val waiting = InspectionStore.waitingPhotos
         val withWaiting = view.findViewById<CheckBox>(R.id.with_waiting)
         withWaiting.isVisible = waiting > 0
@@ -253,16 +257,19 @@ class LinesActivity : AppCompatActivity() {
             .setView(view)
             .setPositiveButton(R.string.create) { _, _ ->
                 val title = name.text.toString()
-                val coversM = covers.text.toString().toDoubleOrNull()?.takeIf { it in Inspection.PHOTO_COVERS_M }
-                create(title, coversM ?: Inspection.USUAL_PHOTO_COVERS_M, waiting > 0 && withWaiting.isChecked)
+                val coverage = Coverage(
+                    photoM = covers.text.toString().toDoubleOrNull()?.takeIf { it in Coverage.PHOTO_M } ?: usual.photoM,
+                    spanM = span.text.toString().toDoubleOrNull()?.takeIf { it in Coverage.SPAN_M } ?: usual.spanM,
+                )
+                create(title, coverage, waiting > 0 && withWaiting.isChecked)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun create(name: String, photoCoversM: Double, withWaiting: Boolean) {
+    private fun create(name: String, coverage: Coverage, withWaiting: Boolean) {
         lifecycleScope.launch {
-            val problem = withContext(Dispatchers.IO) { InspectionStore.create(name, photoCoversM, withWaiting) }
+            val problem = withContext(Dispatchers.IO) { InspectionStore.create(name, coverage, withWaiting) }
             if (problem != null) Toast.makeText(this@LinesActivity, problem, Toast.LENGTH_LONG).show()
         }
     }

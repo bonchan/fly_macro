@@ -14,7 +14,7 @@ fun Inspection.toExcel(zone: TimeZone = TimeZone.getDefault()): ByteArray {
         val times = progress.photos.map { it.shot.timeMs }
         return listOf(
             progress.line.name, progress.line.folder, progress.line.lengthM.roundToInt(), progress.doneM.roundToInt(),
-            Share(progress.percent), progress.photos.size, times.minOrNull()?.let(::Moment), times.maxOrNull()?.let(::Moment),
+            Share(progress.percent), progress.towers, progress.photos.size, times.minOrNull()?.let(::Moment), times.maxOrNull()?.let(::Moment),
         )
     }
 
@@ -23,9 +23,9 @@ fun Inspection.toExcel(zone: TimeZone = TimeZone.getDefault()): ByteArray {
         zone,
         Sheet(
             "Progress",
-            listOf("Line", "Folder", "Length (m)", "Inspected (m)", "Done", "Photos", "First photo", "Last photo"),
+            listOf("Line", "Folder", "Length (m)", "Inspected (m)", "Done", "Towers with photos", "Photos", "First photo", "Last photo"),
             progress.map(::rowOf) +
-                listOf(listOf("Total", null, lengthM.roundToInt(), doneM.roundToInt(), Share(percent), photos.size)),
+                listOf(listOf("Total", null, lengthM.roundToInt(), doneM.roundToInt(), Share(percent), null, photos.size)),
         ),
         Sheet(
             "Photos",

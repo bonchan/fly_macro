@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.nob.flymacro.core.inspection.Coverage
 import com.nob.flymacro.core.inspection.InspectionFolder
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.inspection.Shot
@@ -46,15 +47,16 @@ object InspectionStore : InspectionLibrary {
 
     private val waitingNow get() = (DemoMode.drone.value != null).let { isDemo -> inspections.waiting.filter { it.isDemo == isDemo } }
     override val waitingPhotos: Int get() = waitingNow.size
+    override val nextCoverage: Coverage get() = inspections.nextCoverage(isDemo = DemoMode.drone.value != null)
 
     @Synchronized
-    override fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String? {
+    override fun create(name: String, coverage: Coverage, withWaiting: Boolean): String? {
         val lines = LineStore.map.lines
         if (lines.isEmpty()) return "Show the lines to inspect first"
         val isDemo = DemoMode.drone.value != null
         return saving {
             val waiting = if (withWaiting) waitingNow else emptyList()
-            val new = folder.create(name, lines, photoCoversM, isDemo, System.currentTimeMillis(), waiting)
+            val new = folder.create(name, lines, coverage, isDemo, System.currentTimeMillis(), waiting)
             val used = new.photos.map { it.shot }.toSet()
             change(Inspections(listOf(new) + inspections.all, new.id, inspections.waiting.filter { it.shot !in used }))
         }
@@ -69,9 +71,9 @@ object InspectionStore : InspectionLibrary {
     }
 
     @Synchronized
-    override fun setPhotoCovers(id: String, photoCoversM: Double): String? {
+    override fun setCoverage(id: String, coverage: Coverage): String? {
         val inspection = inspections.all.find { it.id == id } ?: return "That inspection does not exist any more"
-        return saving { change(inspections.with(folder.update(inspection.copy(photoCoversM = photoCoversM)))) }
+        return saving { change(inspections.with(folder.update(inspection.copy(coverage = coverage)))) }
     }
 
     @Synchronized
