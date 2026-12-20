@@ -70,8 +70,10 @@ Package `com.nob.flymacro.standalone`:
   app through DJI's SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
   (`MacroPreferences`). Each type of flight has its own buttons.
-- `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
-  the camera's laser. Macros only fly in demo mode for now.
+- `flight/MacroPanel`: the macro buttons, and the laser's target and distance in the centre of the video. Macros only fly
+  in demo mode for now.
+- `flight/Laser`: the camera's laser, always on, so there is no button for it. `LaserKeeper` decides when to ask the camera
+  to turn it on, at most every 5 seconds. Without a laser (`hasLaser` in `dji/DjiCameras`) nothing about it shows.
 - `flight/CameraZoom`: the zoom lens, also while the video shows the wide one. `ZoomGoal` has what the pilot asked for and
   what the camera has. `ZoomFrame` draws it over the wide video, like DJI Pilot: yellow until the lens gets there, then
   green. With the zoom lens there is DJI's zoom bar instead. Photos are 4:3 and videos 16:9, with both lenses, so the
@@ -165,7 +167,7 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files,
+buttons), the L/R buttons, hidden settings, demo mode, the laser, the macros manager, lines from KML and KMZ files,
 inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and follow a
 line), and the switcher for types of flight. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
 
@@ -221,6 +223,9 @@ Check with a real drone:
 - That the camera accepts the zoom while the video shows the wide lens: DJI's documentation asks for the zoom lens.
 - That `ZoomFrame` matches what the zoom lens sees. It takes a zoom of 1 as the wide picture.
 - That the pitch buttons reach +20.
+- That the laser turns on by itself and stays on while recording, taking photos and changing lens, and comes back after the
+  camera restarts. The camera has two laser modes (`KeyLaserWorkMode`), and the app leaves it in the one it has: check that
+  `KeyLaserMeasureEnabled` says it is on in DJI's default, `OPEN_ALWAYS`. If not, no distance shows.
 - That the video on screen is 4:3 in photo mode. `ZoomFrame` uses the size that the drone reports.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and

@@ -125,9 +125,6 @@
     <string name="selected">Selected: %1$s</string>
     <string name="nothing_selected">No line selected</string>
     <string name="stop_macro_first">Stop the macro first</string>
-    <string name="laser_on">Laser: on</string>
-    <string name="laser_off">Laser: off</string>
-    <string name="laser_failed">The laser does not answer. This camera may not have one.</string>
     <string name="laser_distance">%1$.1f m</string>
     <string name="laser_no_distance">No laser distance</string>
     <string name="macro_plan">%1$s: %2$s</string>

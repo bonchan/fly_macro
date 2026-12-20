@@ -256,6 +256,7 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         publish(CameraKey.KeyCameraZoomRatios, START_ZOOM)
         publish(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
         publish(CameraKey.KeyThermalZoomRatios, 1.0)
+        // The app has to turn it on, as with a real camera.
         publish(CameraKey.KeyLaserMeasureEnabled, false)
         publish(CameraKey.KeySDCardAvailablePhotoCount, 999)
         publish(

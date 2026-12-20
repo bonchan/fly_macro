@@ -22,7 +22,7 @@ import com.nob.flymacro.standalone.types.FlightPart
 import com.nob.flymacro.standalone.types.open
 
 /**
- * The laser and macro buttons, the target in the middle of the video and the text below it.
+ * The macro buttons, the laser's target in the middle of the video and the text below it.
  * Every macro button of the controller is also on the screen, for controllers without them.
  * Call [refresh] a few times a second, from the main thread.
  *
@@ -39,13 +39,12 @@ class MacroPanel(
     private val hasSideButtons: Boolean,
 ) {
     private val preferences = MacroPreferences(activity, flight)
-    private val laserButton = activity.findViewById<Button>(R.id.laser)
     private val openManager = activity.findViewById<View>(R.id.open_macros)
     private val target = activity.findViewById<View>(R.id.laser_target)
     private val text = activity.findViewById<TextView>(R.id.macro_text)
     private val macroButtons: Map<SideButton, Button>
 
-    private val laser = Laser(onFailure = { show(activity.getString(R.string.laser_failed)) })
+    private val laser = Laser()
     private var videoShowsLaser = false
     private var message: Toast? = null
 
@@ -53,7 +52,6 @@ class MacroPanel(
     private var toldStatus = demo?.macroStatus
 
     init {
-        laserButton.setOnClickListener { laser.toggle() }
         openManager.setOnClickListener { activity.open(MacrosActivity::class.java, flight) }
 
         val list = activity.findViewById<ViewGroup>(R.id.macro_buttons)
@@ -67,7 +65,7 @@ class MacroPanel(
 
     val isRunning get() = demo?.macroStatus is MacroStatus.Running
 
-    /** [camera] is the one with the laser, and [inMainVideo] whether the main video shows what it points at. */
+    /** [camera] is the one whose laser to use, and [inMainVideo] whether the main video shows what it points at. */
     fun onVideoChanged(camera: Camera?, inMainVideo: Boolean) {
         laser.use(camera)
         videoShowsLaser = inMainVideo
@@ -98,6 +96,7 @@ class MacroPanel(
         type.plan(part.situation(demo.state), preferences.valuesOf(type))
 
     fun refresh() {
+        laser.refresh()
         val status = demo?.macroStatus
         if (demo != null && status != null) part.onMacroStatus(status, demo.state)
         val running = status as? MacroStatus.Running
@@ -108,8 +107,6 @@ class MacroPanel(
             actions.values.filterIsInstance<ButtonAction.Fly>().map { it.type }.distinct().associateWith { plan(demo, it) }
         }
 
-        laserButton.isVisible = laser.camera != null
-        laserButton.setText(if (laser.isOn) R.string.laser_on else R.string.laser_off)
         openManager.isEnabled = running == null
         openManager.alpha = if (running == null) 1f else DIMMED
         target.isInvisible = !laser.isOn || !videoShowsLaser
@@ -148,7 +145,7 @@ class MacroPanel(
     }
 
     private fun laserText(): List<String> {
-        if (!laser.isOn) return emptyList()
+        if (!laser.isPresent) return emptyList()
         val distanceM = laser.distanceM ?: return listOf(activity.getString(R.string.laser_no_distance))
         return listOf(activity.getString(R.string.laser_distance, distanceM))
     }
