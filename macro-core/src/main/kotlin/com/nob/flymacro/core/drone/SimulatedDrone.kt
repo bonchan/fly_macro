@@ -43,6 +43,9 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
     /** The height to climb to before flying home. */
     var returnHeightM = 30.0
 
+    /** It does not climb higher than this. Null for no limit. */
+    var heightLimitM: Double? = null
+
     val distanceHomeM: Double get() = hypot(northM, eastM)
 
     val state: DroneState
@@ -57,6 +60,7 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
                 speedMps = hypot(hypot(velocity.forwardMps, velocity.rightMps), velocity.upMps),
                 acceptsCommands = phase == Phase.FLYING,
                 camera = CameraState(yawDeg = camera.yawDeg, pitchDeg = camera.pitchDeg),
+                heightLimitM = heightLimitM,
             )
         }
 
@@ -117,7 +121,12 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
         val heading = Math.toRadians(headingDeg)
         northM += (velocity.forwardMps * cos(heading) - velocity.rightMps * sin(heading)) * seconds
         eastM += (velocity.forwardMps * sin(heading) + velocity.rightMps * cos(heading)) * seconds
+        val limitM = heightLimitM?.coerceAtLeast(heightM) ?: Double.POSITIVE_INFINITY
         heightM = (heightM + velocity.upMps * seconds).coerceAtLeast(0.0)
+        if (heightM > limitM) {
+            heightM = limitM
+            velocity = velocity.copy(upMps = 0.0)
+        }
     }
 
     /** Climb first, then turn towards home, then fly there. */

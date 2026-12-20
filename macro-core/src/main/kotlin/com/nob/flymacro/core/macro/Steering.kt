@@ -14,6 +14,10 @@ private const val GAIN = 0.8
 private const val BRAKING_MPS2 = 1.0
 private const val CORRECTION_MPS = 0.5
 private const val TURN_DEG_PER_SEC = 45.0
+private const val SIDE_STEP_MPS = 1.5
+
+/** How fast to climb and descend at most. */
+internal const val CLIMB_MPS = 2.5
 
 /** From -180 to 180, positive clockwise. */
 internal fun turnBetween(fromDeg: Double, toDeg: Double): Double = (toDeg - fromDeg + 180.0).mod(360.0) - 180.0
@@ -26,6 +30,9 @@ internal fun approachSpeed(toGoM: Double, topMps: Double, endMps: Double = 0.0):
 
 /** A gentle speed to make up for being [missingM] short of where the drone should be. */
 internal fun correction(missingM: Double): Double = (missingM * GAIN).coerceIn(-CORRECTION_MPS, CORRECTION_MPS)
+
+/** A fast drone that turns sharply leaves its path. */
+internal fun speedWhileTurning(turnDeg: Double) = SIDE_STEP_MPS / sin(Math.toRadians(abs(turnDeg).coerceAtMost(90.0)))
 
 /** Flies towards [courseDeg] with the nose towards [headingDeg], wherever the nose points now. */
 internal fun steer(

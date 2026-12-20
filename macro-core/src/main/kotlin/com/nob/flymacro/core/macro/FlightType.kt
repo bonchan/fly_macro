@@ -9,6 +9,7 @@ package com.nob.flymacro.core.macro
  */
 enum class FlightType(val id: String, val title: String) {
     POWER_LINES("power-lines", "Power lines"),
+    WALL("wall", "Wall (beta)"),
     ODOMETER("odometer", "Odometer");
 
     companion object {

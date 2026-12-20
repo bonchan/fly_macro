@@ -34,6 +34,12 @@ interface DemoScene {
     /** Also in the video, below the beams. The laser goes through them, unless the scene measures them itself. */
     val faces: List<Face> get() = emptyList()
 
+    /** Also in the video, in another colour, but not really there: the laser goes through. */
+    val marks: List<Beam> get() = emptyList()
+
+    /** The drone does not climb higher than this. Null for no limit. */
+    val heightLimitM: Double? get() = null
+
     /**
      * What a laser at [eye] would measure, or null if it hits nothing in its range. Passing within a degree of a beam is
      * enough, so wires are easier to hit than in real life.

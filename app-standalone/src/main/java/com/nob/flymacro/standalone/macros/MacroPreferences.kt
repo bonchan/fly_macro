@@ -42,6 +42,7 @@ class MacroPreferences(context: Context, private val flight: FlightType) {
         /** Never change these names. Power lines came first, so its buttons were saved without a type. */
         internal fun nameOf(flight: FlightType, button: SideButton) = when (flight) {
             FlightType.POWER_LINES -> "button.${button.name}"
+            FlightType.WALL -> "button.wall.${button.name}"
             FlightType.ODOMETER -> "button.odometer.${button.name}"
         }
     }

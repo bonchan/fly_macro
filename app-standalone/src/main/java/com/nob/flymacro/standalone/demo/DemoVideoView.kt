@@ -65,7 +65,8 @@ class DemoVideoView(
 
         drawGround(canvas, colours)
         drawFaces(canvas, colours.takeIf { isThermal })
-        drawBeams(canvas, colours)
+        drawBeams(canvas, drone.scene.beams, colours.line)
+        drawBeams(canvas, drone.scene.marks, colours.home)
         postInvalidateDelayed(FRAME_MS)
     }
 
@@ -102,9 +103,9 @@ class DemoVideoView(
         }
     }
 
-    private fun drawBeams(canvas: Canvas, colours: Colours) {
-        paint.color = colours.line
-        for ((from, to, isWire) in drone.scene.beams) {
+    private fun drawBeams(canvas: Canvas, beams: List<Beam>, colour: Int) {
+        paint.color = colour
+        for ((from, to, isWire) in beams) {
             segment(canvas, from.northM, from.eastM, from.upM, to.northM, to.eastM, to.upM, if (isWire) 1.5f else 3f)
         }
     }

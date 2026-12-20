@@ -7,6 +7,7 @@ import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.lines.InspectionStore
 import com.nob.flymacro.standalone.lines.LineStore
+import com.nob.flymacro.standalone.wall.WallStore
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 
 class FlyMacroApp : Application() {
@@ -25,5 +26,6 @@ class FlyMacroApp : Application() {
         DemoMode.start()
         LineStore.start(this)
         InspectionStore.start(this)
+        WallStore.start(this)
     }
 }

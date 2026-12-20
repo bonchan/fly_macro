@@ -130,10 +130,43 @@
     <string name="photo_not_saved">The photo could not be added to the inspection. Is there room on the controller?</string>
     <string name="photo_without_position">The drone does not know where it is: this photo does not count</string>
 
+    <!-- Wall -->
+    <string name="wind_not_set">Tap here to set the wind</string>
+    <string name="wind_from">Wind from the %1$s, %2$d°</string>
+    <string name="nose_into_wind">Nose into the wind</string>
+    <string name="nose_off_wind">Nose %1$d° off</string>
+    <string name="nose_unknown">The drone does not say where its nose points</string>
+    <string name="wind_from_nose">From the nose</string>
+    <string name="wind_left">Turn the wind left</string>
+    <string name="wind_right">Turn the wind right</string>
+    <string name="degrees">%1$d°</string>
+    <string name="add_here">+ Here</string>
+    <string name="no_points">No points yet</string>
+    <string name="add_point">Add point</string>
+    <string name="move_point">Move %1$s</string>
+    <string name="show_wall">Show wall</string>
+    <string name="tap_the_map">Tap the map where %1$s goes</string>
+    <string name="tap_the_map_new">Tap the map where the new point goes</string>
+    <string name="point_set">%1$s is set, at %2$d m. Change its height with − and +</string>
+    <string name="point_height">%1$s  %2$d m</string>
+    <string name="point_lower">Lower</string>
+    <string name="point_higher">Higher</string>
+    <string name="point_is_on">On</string>
+    <string name="point_is_off">Off</string>
+    <string name="point_more">More for this point</string>
+    <string name="three_dots">⋮</string>
+    <string name="point_move_here">Move %1$s to the drone</string>
+    <string name="point_remove">Remove %1$s</string>
+    <string name="point_remove_all">Remove all points</string>
+    <string name="point_needs_flight">Take off first: the point takes the height of the drone</string>
+    <string name="point_without_position">The drone does not know where it is</string>
+    <string name="no_more_points">There are no letters left for more points</string>
+    <string name="wall_to_continue">The last wall stopped on pass %1$d, on its way to %2$s. “%3$s” goes on from there.</string>
+
     <!-- Hidden settings -->
     <string name="hidden_settings">Hidden settings</string>
     <string name="demo_mode">Demo mode</string>
-    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It starts next to the selected line, or to a made-up one. The odometer has a road instead, and a second camera. It ends by itself when a real drone connects.</string>
+    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It starts next to the selected line, or to a made-up one. The wall and the odometer have their own places, and the odometer has a second camera. It ends by itself when a real drone connects.</string>
     <string name="demo_right_camera_fails">Odometer: the right camera does not record</string>
     <string name="demo_not_available">Not available while a real drone is connected.</string>
     <string name="controller_model">Controller: %1$s, %2$s</string>

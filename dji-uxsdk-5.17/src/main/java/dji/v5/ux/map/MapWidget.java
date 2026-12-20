@@ -138,7 +138,13 @@ public class MapWidget extends ConstraintLayoutWidget<Object> implements View.On
     //endregion
 
     //region Aircraft Marker Fields
-    private float aircraftMarkerHeading;
+    // FlyMacro change: the icons also turn when the map does, and as soon as they are there. DJI only turned them when the
+    // heading changed, so until then they could point the wrong way.
+    private float aircraftHeading;
+    /** The same, a moment later, because it turns slowly */
+    private float iconHeading;
+    private float gimbalHeading;
+    private ValueAnimator headingAnimation;
     private DJIMarker aircraftMarker;
     private Drawable aircraftIcon;
     private boolean aircraftMarkerEnabled;
@@ -429,8 +435,8 @@ public class MapWidget extends ConstraintLayoutWidget<Object> implements View.On
                         widgetModel.getGimbalHeading(), Pair::create)
                 .observeOn(SchedulerProvider.ui())
                 .subscribe(values -> {
+                    gimbalHeading = values.second.floatValue();
                     updateAircraftHeading(values.first.floatValue());
-                    setGimbalHeading(values.first.floatValue(), values.second.floatValue());
                 }, UxErrorHandle.logErrorConsumer(TAG, "react to Heading Update "));
     }
 
@@ -515,6 +521,7 @@ public class MapWidget extends ConstraintLayoutWidget<Object> implements View.On
                 .title(GIMBAL_YAW_MARKER)
                 .visible(gimbalYawMarkerEnabled);
         gimbalYawMarker = map.addMarker(gimbalMarkerOptions);
+        turnIcons();
         LogUtils.d(TAG,
                 "added aircraft marker to map at ("
                         + aircraftPosition.getLatitude()
@@ -551,77 +558,40 @@ public class MapWidget extends ConstraintLayoutWidget<Object> implements View.On
         // do nothing
     }
 
+    /**
+     * Turns the icons to a new heading, the short way round
+     */
     private void updateAircraftHeading(float aircraftHeading) {
-        if (((aircraftHeading >= 0 && aircraftMarkerHeading >= 0) ||
-                (aircraftHeading <= 0 && aircraftMarkerHeading <= 0)) && map != null) {
-            animateAircraftHeading(aircraftMarkerHeading,
-                    aircraftHeading - map.getCameraPosition().bearing,
-                    aircraftHeading);
-        } else {
-            setAircraftHeading(aircraftHeading);
+        if (aircraftHeading == this.aircraftHeading) {
+            // Only the gimbal turned.
+            turnIcons();
+            return;
         }
-    }
-
-    /**
-     * Sets the aircraft heading on the map
-     */
-    private void setAircraftHeading(float aircraftHeading) {
-        if (map == null) return;
-        if (aircraftMarker != null) {
-            rotateAircraftMarker(aircraftHeading - map.getCameraPosition().bearing);
-        }
-        aircraftMarkerHeading = aircraftHeading - map.getCameraPosition().bearing;
-    }
-
-    /**
-     * Sets the gimbal heading on the map
-     */
-    private void setGimbalHeading(float aircraftHeading, float gimbalHeading) {
-        if (map == null) return;
-        if (gimbalYawMarker != null) {
-            rotateGimbalMarker(gimbalHeading + aircraftHeading - map.getCameraPosition().bearing);
-        }
-    }
-
-    /**
-     * Animates the rotation of the aircraft
-     */
-    private void animateAircraftHeading(final float fromPosition, final float toPosition, float aircraftHeading) {
-        if (map == null || aircraftMarker == null) return;
-
-        //rotation animation
-        ValueAnimator rotateAnimation =
-                ValueAnimator.ofFloat(aircraftMarkerHeading, aircraftHeading - map.getCameraPosition().bearing);
-        rotateAnimation.setDuration(ROTATION_ANIM_DURATION);
-        rotateAnimation.setInterpolator(new LinearInterpolator());
-        rotateAnimation.addUpdateListener(valueAnimator -> {
-            float progress = valueAnimator.getAnimatedFraction();
-            float rotation = (toPosition - fromPosition) * progress + fromPosition;
-            rotateAircraftMarker(rotation);
+        this.aircraftHeading = aircraftHeading;
+        if (headingAnimation != null) headingAnimation.cancel();
+        float from = iconHeading % 360;
+        float turn = ((aircraftHeading - from) % 360 + 540) % 360 - 180;
+        headingAnimation = ValueAnimator.ofFloat(from, from + turn);
+        headingAnimation.setDuration(ROTATION_ANIM_DURATION);
+        headingAnimation.setInterpolator(new LinearInterpolator());
+        headingAnimation.addUpdateListener(valueAnimator -> {
+            iconHeading = (float) valueAnimator.getAnimatedValue();
+            turnIcons();
         });
-        rotateAnimation.start();
-        aircraftMarkerHeading = aircraftHeading - map.getCameraPosition().bearing;
+        headingAnimation.start();
     }
 
     /**
-     * Sets the aircraft to the given rotation
-     *
-     * @param rotation the rotation to be set to
+     * Turns the icons of the aircraft and the gimbal to where they look, on the map as it is turned now
      */
-    private void rotateAircraftMarker(float rotation) {
+    private void turnIcons() {
+        if (map == null) return;
+        float rotation = iconHeading - map.getCameraPosition().bearing;
         if (aircraftMarker != null) {
             aircraftMarker.setRotation(rotation);
         }
-    }
-
-    /**
-     * Sets the gimbal heading to the given rotation
-     *
-     * @param rotation the rotation to be set to
-     */
-    private void rotateGimbalMarker(float rotation) {
         if (gimbalYawMarker != null) {
-            gimbalYawMarker.setRotation(rotation);
+            gimbalYawMarker.setRotation(rotation + gimbalHeading);
         }
     }
 
@@ -936,6 +906,7 @@ public class MapWidget extends ConstraintLayoutWidget<Object> implements View.On
                         }
                     }, UxErrorHandle.logErrorConsumer(TAG, "updateAircraftAndHomeLocation")));
         });
+        map.setOnCameraChangeListener(cameraPosition -> turnIcons());
         map.setOnMarkerClickListener(marker -> {
             String title = marker.getTitle();
             if (title != null && title.length() > 0

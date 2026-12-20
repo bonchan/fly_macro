@@ -12,6 +12,7 @@ class MacroCatalogTest {
     @Test
     fun `each type of flight has its macros`() {
         assertEquals(listOf(CrossLine, FollowLine), MacroCatalog.of(FlightType.POWER_LINES))
+        assertEquals(listOf(FlyWall, ContinueWall, GoToPoint), MacroCatalog.of(FlightType.WALL))
         assertEquals("only records", emptyList<MacroType>(), MacroCatalog.of(FlightType.ODOMETER))
     }
 
@@ -19,6 +20,7 @@ class MacroCatalogTest {
     fun `finds the type of flight that was saved`() {
         for (type in FlightType.entries) assertEquals(type, FlightType.of(type.id))
         assertEquals("the app saved this one", FlightType.POWER_LINES, FlightType.of("power-lines"))
+        assertEquals("the app saved this one", FlightType.WALL, FlightType.of("wall"))
         assertEquals("the app saved this one", FlightType.ODOMETER, FlightType.of("odometer"))
         assertNull(FlightType.of("no longer exists"))
         assertNull(FlightType.of(null))
@@ -27,6 +29,8 @@ class MacroCatalogTest {
     @Test
     fun `what the app saved keeps its meaning`() {
         assertEquals(listOf("cross-line", "follow-line"), listOf(CrossLine, FollowLine).map { it.id })
+        assertEquals(listOf("fly-wall", "continue-wall", "go-to-point"), listOf(FlyWall, ContinueWall, GoToPoint).map { it.id })
+        assertEquals(listOf("speed", "rise", "highest"), FlyWall.settings.map { it.id })
     }
 
     @Test
@@ -50,6 +54,8 @@ class MacroCatalogTest {
         assertEquals(3.0, valueFor(Double.NaN), 0.0)
         assertEquals("3 m/s", speed.describe(3.0))
         assertEquals("4.5 m/s", speed.describe(4.5))
+        assertEquals("No limit", FlyWall.HIGHEST.describe(0.0))
+        assertEquals("-2.5 m", FlyWall.RISE.describe(-2.5))
     }
 
     @Test

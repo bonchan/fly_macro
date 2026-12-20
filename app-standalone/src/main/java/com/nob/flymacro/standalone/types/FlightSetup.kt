@@ -15,6 +15,7 @@ import com.nob.flymacro.standalone.flight.Camera
 import com.nob.flymacro.standalone.flight.VideoSources
 import com.nob.flymacro.standalone.lines.PowerLines
 import com.nob.flymacro.standalone.odometer.Odometer
+import com.nob.flymacro.standalone.wall.WallScan
 import dji.v5.ux.map.MapWidget
 
 /** What a type of flight adds to the app. The first screen, the flight screen and demo mode are the same for all. */
@@ -35,6 +36,7 @@ interface FlightSetup {
 val FlightType.setup: FlightSetup
     get() = when (this) {
         FlightType.POWER_LINES -> PowerLines
+        FlightType.WALL -> WallScan
         FlightType.ODOMETER -> Odometer
     }
 

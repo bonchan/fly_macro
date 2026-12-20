@@ -4,6 +4,7 @@ import com.nob.flymacro.core.drone.DroneLimits
 import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
+import com.nob.flymacro.core.wall.Wall
 import kotlin.math.min
 
 /** The macros of the app. To add one, write its class and add it here: the manager and the buttons read these lists. */
@@ -11,6 +12,7 @@ object MacroCatalog {
     /** Those of one type of flight, which may have none. The first ones go on the R buttons until the pilot chooses. */
     fun of(type: FlightType): List<MacroType> = when (type) {
         FlightType.POWER_LINES -> listOf(CrossLine, FollowLine)
+        FlightType.WALL -> listOf(FlyWall, ContinueWall, GoToPoint)
         FlightType.ODOMETER -> emptyList()
     }
 }
@@ -37,12 +39,16 @@ interface MacroType {
  * @property line the one the pilot selected on the map
  * @property direction the way the pilot goes along it, once the photos or another macro tell
  * @property lastFlightsM how far the pilot went the last times they followed a line, the newest at the end
+ * @property wall the pilot's points and wind, and how far the last flight along them got
+ * @property wallValues the settings of [FlyWall], which [ContinueWall] uses too
  */
 data class Situation(
     val drone: DroneState,
     val line: PowerLine? = null,
     val direction: Direction? = null,
     val lastFlightsM: List<Double> = emptyList(),
+    val wall: Wall = Wall(),
+    val wallValues: SettingValues = SettingValues(),
 )
 
 sealed interface MacroPlan {
@@ -55,6 +61,8 @@ sealed interface MacroPlan {
 /**
  * A number the pilot can change, or one of several [options]. [id] is saved, so never change it. An option is saved as its
  * position, so only add new ones at the end.
+ *
+ * @property zeroMeans what to show instead of 0, when that is not just a number
  */
 data class Setting(
     val id: String,
@@ -65,6 +73,7 @@ data class Setting(
     val max: Double,
     val step: Double,
     val options: List<String> = emptyList(),
+    val zeroMeans: String? = null,
 ) {
     init {
         require(default in min..max && step > 0) { "Wrong setting: $this" }
@@ -76,8 +85,11 @@ data class Setting(
     /** The most that makes sense with a drone. */
     fun maxFor(limits: DroneLimits): Double = if (unit == SPEED_UNIT) min(max, limits.maxHorizontalMps) else max
 
-    fun describe(value: Double): String =
-        options.getOrNull(value.toInt()) ?: "${if (value % 1.0 == 0.0) value.toInt() else value} $unit"
+    fun describe(value: Double): String = when {
+        options.isNotEmpty() -> options[value.toInt()]
+        value == 0.0 && zeroMeans != null -> zeroMeans
+        else -> "${if (value % 1.0 == 0.0) value.toInt() else value} $unit"
+    }
 
     companion object {
         private const val SPEED_UNIT = "m/s"

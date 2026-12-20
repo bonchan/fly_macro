@@ -8,6 +8,7 @@ package com.nob.flymacro.core.drone
  * @property headingDeg where the nose points: 0 is north, 90 is east
  * @property speedMps in any direction
  * @property acceptsCommands in the air, and not taking off, landing or returning home
+ * @property heightLimitM the drone does not climb higher than this. Null if it does not tell.
  */
 data class DroneState(
     val timeMs: Long,
@@ -18,6 +19,7 @@ data class DroneState(
     val speedMps: Double,
     val acceptsCommands: Boolean,
     val camera: CameraState = CameraState(),
+    val heightLimitM: Double? = null,
 ) {
     val position get() = GeoPoint(latitude, longitude, heightM)
 }

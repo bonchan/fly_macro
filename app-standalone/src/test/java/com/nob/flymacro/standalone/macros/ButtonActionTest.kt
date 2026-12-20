@@ -1,8 +1,11 @@
 package com.nob.flymacro.standalone.macros
 
+import com.nob.flymacro.core.macro.ContinueWall
 import com.nob.flymacro.core.macro.CrossLine
 import com.nob.flymacro.core.macro.FlightType
+import com.nob.flymacro.core.macro.FlyWall
 import com.nob.flymacro.core.macro.FollowLine
+import com.nob.flymacro.core.macro.GoToPoint
 import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.standalone.controller.SideButton
 import org.junit.Assert.assertEquals
@@ -31,6 +34,19 @@ class ButtonActionTest {
         assertEquals(
             listOf("button.R1", "button.R2", "button.R3"),
             buttons.map { MacroPreferences.nameOf(FlightType.POWER_LINES, it) },
+        )
+    }
+
+    @Test
+    fun `the wall has its own buttons`() {
+        val buttons = listOf(SideButton.R1, SideButton.R2, SideButton.R3)
+        assertEquals(
+            listOf(FlyWall, ContinueWall, GoToPoint).map { ButtonAction.Fly(it) },
+            buttons.map { ButtonAction.defaultOf(FlightType.WALL, it) },
+        )
+        assertEquals(
+            listOf("button.wall.R1", "button.wall.R2", "button.wall.R3"),
+            buttons.map { MacroPreferences.nameOf(FlightType.WALL, it) },
         )
     }
 

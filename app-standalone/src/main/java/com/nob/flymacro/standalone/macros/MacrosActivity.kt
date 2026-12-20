@@ -10,6 +10,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Setting
@@ -18,6 +19,7 @@ import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.padForSystemBars
+import com.nob.flymacro.standalone.repeatWhileHeld
 import com.nob.flymacro.standalone.types.flightType
 import kotlin.math.min
 
@@ -66,7 +68,9 @@ class MacrosActivity : AppCompatActivity() {
 
         val rows = card.findViewById<ViewGroup>(R.id.macro_settings)
         val refreshRows = type.settings.map { addSetting(rows, type, it) }
-        card.findViewById<View>(R.id.macro_reset).setOnClickListener {
+        val reset = card.findViewById<View>(R.id.macro_reset)
+        reset.isVisible = type.settings.isNotEmpty()
+        reset.setOnClickListener {
             preferences.reset(type)
             refreshRows.forEach { refresh -> refresh() }
         }
@@ -99,25 +103,8 @@ class MacrosActivity : AppCompatActivity() {
         return ::refresh
     }
 
-    private fun View.repeatWhileHeld(change: () -> Unit) {
-        setOnClickListener { change() }
-        setOnLongClickListener {
-            post(object : Runnable {
-                override fun run() {
-                    if (!isPressed || !isEnabled) return
-                    change()
-                    postDelayed(this, REPEAT_MS)
-                }
-            })
-        }
-    }
-
     private fun addTo(listId: Int, layout: Int): View {
         val list = findViewById<ViewGroup>(listId)
         return layoutInflater.inflate(layout, list, false).also(list::addView)
-    }
-
-    private companion object {
-        const val REPEAT_MS = 80L
     }
 }
