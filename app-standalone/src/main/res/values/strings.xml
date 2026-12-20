@@ -18,6 +18,19 @@
     <string name="permissions_granted">granted</string>
     <string name="permissions_missing">missing location or storage</string>
 
+    <!-- Macros manager -->
+    <string name="macros">Macros</string>
+    <string name="done">Done</string>
+    <string name="macro_buttons_explanation">Choose what each button does. They are all on the flight screen too, so this also works on a controller without R buttons.</string>
+    <string name="macro_button">Button %1$d</string>
+    <string name="mark_line">Mark line</string>
+    <string name="no_action">Nothing</string>
+    <string name="reset_macro">Back to the default values</string>
+    <string name="less">Less</string>
+    <string name="more">More</string>
+    <string name="minus">−</string>
+    <string name="plus">+</string>
+
     <!-- Hidden settings -->
     <string name="hidden_settings">Hidden settings</string>
     <string name="demo_mode">Demo mode</string>
@@ -44,11 +57,14 @@
     <string name="laser_failed">The laser does not answer. This camera may not have one.</string>
     <string name="laser_distance">%1$.1f m</string>
     <string name="laser_no_distance">No laser distance</string>
-    <string name="macro_plan">cross %1$d m, %2$d m above</string>
+    <string name="macro_plan">%1$s: %2$s</string>
+    <string name="mark_line_count">Mark line (%1$d)</string>
+    <string name="point_marked">%1$s. Hold the button to clear the line.</string>
+    <string name="line_cleared">Line cleared</string>
+    <string name="button_unused">This button does nothing. Choose a macro for it in Macros.</string>
     <string name="macro_stop">Stop</string>
     <string name="macro_finished">%1$s finished</string>
     <string name="macro_stopped">%1$s stopped: %2$s</string>
-    <string name="macro_needs_laser">Turn the laser on and aim at the line first</string>
     <string name="macros_only_in_demo">Macros only fly in demo mode for now</string>
     <string name="lens_wide">Wide</string>
     <string name="lens_zoom">Zoom</string>

@@ -15,6 +15,9 @@ enum class SideButton(val keyCode: Int) {
     R3(KeyEvent.KEYCODE_F6);
 
     companion object {
+        /** The pilot chooses what these do, in the macros manager. The others change the view. */
+        val FOR_MACROS = listOf(R1, R2, R3)
+
         fun of(keyCode: Int): SideButton? = entries.find { it.keyCode == keyCode }
 
         /** [model] is Android's `Build.MODEL`, for example "DJI RC PLUS 2". */

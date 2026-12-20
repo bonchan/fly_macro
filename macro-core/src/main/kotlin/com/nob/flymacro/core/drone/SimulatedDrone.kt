@@ -13,12 +13,10 @@ import kotlin.math.sin
  * It follows speed commands with a short lag, like a real drone, but has no wind, battery or obstacles.
  * It says nothing about how a real drone behaves near wires.
  */
-class SimulatedDrone(
-    private val homeLatitude: Double,
-    private val homeLongitude: Double,
-    private val limits: DroneLimits,
-) {
+class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val limits: DroneLimits) {
     enum class Phase { ON_GROUND, TAKING_OFF, FLYING, RETURNING_HOME, LANDING }
+
+    private val home = LocalFrame(homeLatitude, homeLongitude)
 
     var phase = Phase.ON_GROUND
         private set
@@ -51,15 +49,19 @@ class SimulatedDrone(
     val distanceHomeM: Double get() = hypot(northM, eastM)
 
     val state: DroneState
-        get() = DroneState(
-            timeMs = timeMs,
-            latitude = homeLatitude + northM / METRES_PER_DEGREE,
-            longitude = homeLongitude + eastM / (METRES_PER_DEGREE * cos(Math.toRadians(homeLatitude))),
-            heightM = heightM,
-            headingDeg = headingDeg,
-            acceptsCommands = phase == Phase.FLYING,
-            camera = CameraState(yawDeg = cameraYawDeg, pitchDeg = cameraPitchDeg),
-        )
+        get() {
+            val position = home.toGeo(LocalPoint(northM, eastM, heightM))
+            return DroneState(
+                timeMs = timeMs,
+                latitude = position.latitude,
+                longitude = position.longitude,
+                heightM = heightM,
+                headingDeg = headingDeg,
+                speedMps = hypot(hypot(velocity.forwardMps, velocity.rightMps), velocity.upMps),
+                acceptsCommands = phase == Phase.FLYING,
+                camera = CameraState(yawDeg = cameraYawDeg, pitchDeg = cameraPitchDeg),
+            )
+        }
 
     fun takeOff() {
         if (phase == Phase.ON_GROUND) phase = Phase.TAKING_OFF
@@ -145,7 +147,6 @@ class SimulatedDrone(
     }
 
     private companion object {
-        const val METRES_PER_DEGREE = 111_320.0
         const val LAG_SECONDS = 0.6
         const val AUTO_VERTICAL_MPS = 1.5
         const val TAKE_OFF_HEIGHT_M = 1.2

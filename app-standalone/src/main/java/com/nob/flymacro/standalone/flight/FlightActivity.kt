@@ -118,7 +118,8 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
-    private val macros by lazy { MacroPanel(this, demo, SideButton.R1.name.takeIf { hasSideButtons }) }
+    private val lineOnMap by lazy { LineOnMap(map) }
+    private val macros by lazy { MacroPanel(this, demo, hasSideButtons, lineOnMap::show) }
     private var lens = CameraLensType.UNKNOWN
     private var mapIsLarge = false
     private var mapFollowsDrone = true
@@ -228,7 +229,10 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private fun setUpMap() {
-        map.initMapLibreMap(applicationContext) { it.uiSettings?.setZoomControlsEnabled(false) }
+        map.initMapLibreMap(applicationContext) {
+            it.uiSettings?.setZoomControlsEnabled(false)
+            lineOnMap.onMapReady()
+        }
         map.onCreate(null)
         mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
         centreMap.setOnClickListener { followDrone(true) }
@@ -358,11 +362,15 @@ class FlightActivity : AppCompatActivity() {
         }
     }
 
-    /** R1 starts and stops the macro. R2 and R3 do nothing yet: they are kept for more macros. */
+    /** The L buttons change the view and the R buttons belong to [MacroPanel]. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val side = SideButton.of(event.keyCode) ?: return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            if (side == SideButton.R1) macros.startOrStop() else viewActions().find { it.side == side }?.run?.invoke()
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        when {
+            event.repeatCount == HOLD_REPEATS -> macros.hold(side)
+            event.repeatCount > 0 -> Unit
+            side in SideButton.FOR_MACROS -> macros.press(side)
+            else -> viewActions().find { it.side == side }?.run?.invoke()
         }
         return true
     }
@@ -459,6 +467,9 @@ class FlightActivity : AppCompatActivity() {
     private companion object {
         const val MAP_IS_LARGE = "mapIsLarge"
         const val MACRO_REFRESH_MS = 200L
+
+        /** Android repeats a key after half a second, and then 20 times a second: this is one second. */
+        const val HOLD_REPEATS = 10
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
     }
 }

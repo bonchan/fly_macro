@@ -6,10 +6,10 @@ import com.nob.flymacro.core.drone.Sticks
 
 sealed interface MacroStatus {
     data object Idle : MacroStatus
-    data class Running(val name: String, val doing: String) : MacroStatus
+    data class Running(val type: MacroType, val doing: String) : MacroStatus
 
     /** [problem] is null when the macro finished. */
-    data class Ended(val name: String, val problem: String?) : MacroStatus
+    data class Ended(val type: MacroType, val problem: String?) : MacroStatus
 }
 
 /**
@@ -26,7 +26,7 @@ class MacroRunner(private val limits: DroneLimits, private val onChange: (MacroS
     fun start(macro: Macro) {
         if (this.macro != null) return
         this.macro = macro
-        change(MacroStatus.Running(macro.name, macro.doing))
+        change(MacroStatus.Running(macro.type, macro.doing))
     }
 
     /** Does nothing if no macro is running. */
@@ -49,7 +49,7 @@ class MacroRunner(private val limits: DroneLimits, private val onChange: (MacroS
         }
         return when (step) {
             is MacroStep.Move -> {
-                change(MacroStatus.Running(macro.name, macro.doing))
+                change(MacroStatus.Running(macro.type, macro.doing))
                 step.copy(command = limits.clamp(step.command))
             }
             MacroStep.Done -> end(null)
@@ -60,7 +60,7 @@ class MacroRunner(private val limits: DroneLimits, private val onChange: (MacroS
     private fun end(problem: String?): MacroStep.Move? {
         val ended = macro ?: return null
         macro = null
-        change(MacroStatus.Ended(ended.name, problem))
+        change(MacroStatus.Ended(ended.type, problem))
         return null
     }
 

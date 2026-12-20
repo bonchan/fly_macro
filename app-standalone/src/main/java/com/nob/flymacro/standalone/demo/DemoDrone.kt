@@ -9,6 +9,7 @@ import com.nob.flymacro.core.drone.SimulatedDrone.Phase
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
+import com.nob.flymacro.core.macro.MarkedLine
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.flight.Camera
 import dji.sdk.keyvalue.key.AirLinkKey
@@ -102,6 +103,9 @@ class DemoDrone : DroneSource {
         private set
 
     private val macros = MacroRunner(limits) { macroStatus = it }
+
+    /** What the pilot marked since demo mode started. */
+    val line = MarkedLine()
 
     fun startMacro(macro: Macro) = macros.start(macro)
 

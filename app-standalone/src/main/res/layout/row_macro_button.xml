@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/button_name"
+        android:layout_width="96dp"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        tools:text="R1" />
+
+    <!-- The rows share this id, so Android must not save and restore it: they would all get the last one's choice. -->
+    <Spinner
+        android:id="@+id/button_action"
+        android:layout_width="240dp"
+        android:layout_height="48dp"
+        android:saveEnabled="false" />
+</LinearLayout>

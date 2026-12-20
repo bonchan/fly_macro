@@ -4,13 +4,13 @@ import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.drone.MoveCommand
 
 /**
- * One automated manoeuvre. Each macro is its own class in this package.
+ * One flight of a macro. Each macro is its own class in this package, described by its [type].
  *
  * [MacroRunner] calls [next] several times a second and the app sends the result to the drone. Use a new
  * instance for every run, because a macro remembers where it started.
  */
 interface Macro {
-    val name: String
+    val type: MacroType
 
     /** What it is doing right now, for the pilot. */
     val doing: String

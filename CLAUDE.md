@@ -24,10 +24,17 @@ Package `com.nob.flymacro.core`:
 - `drone/DroneLimits`: top speeds, and `clamp()`. Each app supplies its own values.
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
-- `macro/Macro`: the pattern every macro follows. One class per macro.
+- `drone/LocalFrame`: coordinates to metres and back, and `Leg`, a straight piece of a line or route.
+- `macro/MacroType`: `MacroCatalog` (the list of macros), and how a macro describes itself: name, settings, and `plan()`.
+- `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
 - `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
-- `macro/CrossLine`: crosses a line and turns 180 degrees. `plan()` works out the distance from the laser and the
-  camera's tilt, and says why it cannot start. Its limits are in `Settings`.
+- `macro/CrossLine`: crosses a line and turns 180 degrees. Works out the distance from the laser and the camera's tilt.
+- `macro/FollowLine`: flies along a line, as far from it as the drone is at the start. The line is a list of points, now
+  from `macro/MarkedLine` (marked with the laser), later also from a KML.
+
+To add a macro: write its class with a companion that is its `MacroType`, like `CrossLine`, and add it to `MacroCatalog`.
+The manager, the buttons and the saved settings pick it up from there. Never change the id of a macro or a setting.
+If it needs to know something new, add it to `Situation`.
 
 ### Reading app-standalone
 Package `com.nob.flymacro.standalone`:
@@ -38,10 +45,12 @@ Package `com.nob.flymacro.standalone`:
 - `flight/FlightActivity`: the flight screen, based on DJI's `DefaultLayoutActivity`. `CameraViews` decides what the
   camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
-  R1 starts and stops the macro, R2 and R3 are kept for more. The Smart Controller Enterprise has none, so everything
-  also has a button on screen.
+  R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
+  button on screen: keep it that way.
+- `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
+  (`MacroPreferences`).
 - `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
-  the camera's laser. Macros only fly in demo mode for now.
+  the camera's laser, `flight/LineOnMap` draws the marked line. Macros only fly in demo mode for now.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoLandscape` is the power line
   that the demo video draws and the demo laser measures. The left dial tilts the camera and the right dial turns it.
@@ -118,10 +127,14 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings, demo mode, the laser button and the first macro (cross and turn 180) in demo
-mode. Not flown or tried with a real drone yet, the laser included. No stick control of a real drone yet.
+buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, and two macros in demo mode:
+cross and turn 180, and follow a line. Not flown or tried with a real drone yet, the laser included. No stick control of
+a real drone yet.
 
-Next: a way to manage several macros. Then stick control, in DJI's simulator with a real drone, propellers off.
+Next: stick control, in DJI's simulator with a real drone, propellers off.
+
+Later, asked for by the user: follow a line from a KML or KMZ. To manage the files, the controller serves a small web page
+on the local network, opened from another computer. It needs a code to get in, and must be off while flying.
 
 Known limits of the flight screen:
 - The map needs internet, except for places already seen. It has no satellite images yet.

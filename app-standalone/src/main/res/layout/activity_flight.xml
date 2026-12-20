@@ -121,22 +121,38 @@
 
         <!-- Filled by MacroPanel. On the right, next to the R buttons of the controllers that have them. -->
         <LinearLayout
-            android:layout_width="124dp"
+            android:id="@+id/macro_buttons"
+            android:layout_width="136dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="64dp"
+            android:layout_marginBottom="4dp"
             android:orientation="vertical"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0.63">
+            app:layout_constraintBottom_toTopOf="@id/swap_map"
+            app:layout_constraintEnd_toEndOf="parent">
 
-            <include
-                android:id="@+id/laser"
-                layout="@layout/button_view" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:orientation="horizontal">
 
-            <include
-                android:id="@+id/macro"
-                layout="@layout/button_view" />
+                <include
+                    android:id="@+id/laser"
+                    layout="@layout/button_view"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_marginBottom="4dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/open_macros"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/button_view_background"
+                    android:contentDescription="@string/macros"
+                    android:src="@drawable/ic_tune" />
+            </LinearLayout>
         </LinearLayout>
 
         <ImageView
@@ -157,17 +173,18 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@drawable/button_view_background"
+            android:gravity="center_horizontal"
             android:paddingStart="8dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
             android:paddingBottom="3dp"
             android:textColor="@color/white"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="@id/stage"
             app:layout_constraintStart_toStartOf="@id/stage"
             app:layout_constraintTop_toBottomOf="@id/laser_target"
-            tools:text="28.3 m · cross 52 m, 11 m above"
+            tools:text="28.3 m\nCross + 180: 52 m, 11 m above"
             tools:visibility="visible" />
 
         <Button
