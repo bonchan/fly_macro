@@ -4,12 +4,12 @@
     <!-- The map or video that is not in the large view. 16:9, like the video. -->
     <dimen name="small_window_width">144dp</dimen>
     <dimen name="small_window_height">81dp</dimen>
-    <!-- The buttons of the controller's L1 to L3 and R1 to R3, on the screen above them. Change these to line them up. -->
+    <!-- The buttons of the controller's L1 to L3 and R1 to R3, stacked on the screen next to them. Change these to line
+         them up. -->
     <dimen name="side_buttons_edge">8dp</dimen>
-    <dimen name="side_button_width">84dp</dimen>
+    <dimen name="side_button_width">76dp</dimen>
+    <dimen name="side_button_height">34dp</dimen>
     <dimen name="side_button_gap">4dp</dimen>
-    <!-- How much of the bottom they take: their height and the margin below. -->
-    <dimen name="side_buttons_height">48dp</dimen>
     <!-- The angle buttons, below the small video. -->
     <dimen name="pitch_buttons_top">97dp</dimen>
     <!-- Next to the small video, and below the camera's settings. -->

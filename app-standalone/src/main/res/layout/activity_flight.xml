@@ -76,7 +76,7 @@
                 app:uxsdk_sourceCameraSideVisibility="false" />
         </FrameLayout>
 
-        <!-- Over the small window: swaps the map and the main video. FlightActivity lifts both above the R buttons. -->
+        <!-- Over the small window: swaps the map and the main video. FlightActivity moves both beside the R buttons. -->
         <View
             android:id="@+id/swap_map"
             android:layout_width="@dimen/small_window_width"
@@ -120,15 +120,15 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/panel_top_bar" />
 
-        <!-- Filled by FlightActivity: L1 and L2 show the other lenses and cameras, L3 the map. At the bottom, above the
-             controller's own L buttons, and each always in its place. -->
+        <!-- Filled by FlightActivity: L1 and L2 show the other lenses and cameras, L3 the map. Stacked in the bottom corner,
+             next to the controller's own L buttons, and each always in its place. -->
         <LinearLayout
             android:id="@+id/view_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/side_buttons_edge"
             android:layout_marginBottom="@dimen/flight_margin"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
 
@@ -137,8 +137,7 @@
             android:id="@+id/more_view_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             app:layout_constraintBottom_toTopOf="@id/view_buttons"
             app:layout_constraintStart_toStartOf="@id/view_buttons" />
 
@@ -153,23 +152,23 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
 
-        <!-- Filled by MacroPanel: R1 to R3, at the bottom, above the controller's own R buttons. -->
+        <!-- Filled by MacroPanel: R1 to R3, stacked in the bottom corner next to the controller's own R buttons. -->
         <LinearLayout
             android:id="@+id/macro_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/side_buttons_edge"
             android:layout_marginBottom="@dimen/flight_margin"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:gravity="end"
+            android:orientation="vertical"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
             <ImageButton
                 android:id="@+id/open_macros"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="@dimen/side_button_gap"
+                android:layout_width="@dimen/side_button_height"
+                android:layout_height="@dimen/side_button_height"
+                android:layout_marginBottom="@dimen/side_button_gap"
                 android:background="@drawable/button_view_background"
                 android:contentDescription="@string/macros"
                 android:src="@drawable/ic_tune" />

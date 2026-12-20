@@ -2,8 +2,8 @@
 <Button xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="@dimen/side_button_width"
-    android:layout_height="40dp"
-    android:layout_marginEnd="@dimen/side_button_gap"
+    android:layout_height="@dimen/side_button_height"
+    android:layout_marginBottom="@dimen/side_button_gap"
     android:background="@drawable/button_view_background"
     android:ellipsize="end"
     android:gravity="center"
@@ -14,5 +14,5 @@
     android:paddingEnd="10dp"
     android:textAllCaps="false"
     android:textColor="@color/white"
-    android:textSize="13sp"
+    android:textSize="12sp"
     tools:text="Thermal" />

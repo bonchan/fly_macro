@@ -147,9 +147,14 @@ class FlightActivity : AppCompatActivity() {
         )
     }
 
-    /** Room at the bottom for the R buttons, if the type of flight has macros. The small window goes above them. */
-    private val macroButtonsHeight by lazy {
-        if (MacroCatalog.of(flightType).isEmpty()) 0 else resources.getDimensionPixelSize(R.dimen.side_buttons_height)
+    /** Room on the right for the R buttons, if the type of flight has macros. The small window goes beside them. */
+    private val macroButtonsWidth by lazy {
+        if (MacroCatalog.of(flightType).isEmpty()) {
+            0
+        } else {
+            resources.getDimensionPixelSize(R.dimen.side_button_width) +
+                resources.getDimensionPixelSize(R.dimen.side_buttons_edge)
+        }
     }
     private lateinit var photos: PhotoWatcher
     private var thumbButton: ThumbButton? = null
@@ -300,7 +305,7 @@ class FlightActivity : AppCompatActivity() {
         findViewById<View>(R.id.swap_map).apply {
             setOnClickListener { swapMap() }
             updateLayoutParams<ConstraintLayout.LayoutParams> {
-                bottomMargin = resources.getDimensionPixelSize(R.dimen.flight_margin) + macroButtonsHeight
+                marginEnd = resources.getDimensionPixelSize(R.dimen.flight_margin) + macroButtonsWidth
             }
         }
         if (sideBySide != null) {
@@ -350,7 +355,7 @@ class FlightActivity : AppCompatActivity() {
             resources.getDimensionPixelSize(R.dimen.small_window_width),
             resources.getDimensionPixelSize(R.dimen.small_window_height),
             Gravity.BOTTOM or Gravity.END,
-        ).apply { setMargins(margin, margin, margin, margin + macroButtonsHeight) }
+        ).apply { setMargins(margin, margin, margin + macroButtonsWidth, margin) }
         val large = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
 
         mapHolder.layoutParams = if (mapIsLarge) large else small

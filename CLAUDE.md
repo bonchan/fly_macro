@@ -78,8 +78,8 @@ Package `com.nob.flymacro.standalone`:
   then work on the one the pilot chose (`CameraSwitcher.controlled`).
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
   R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
-  button on screen: keep it that way. On screen they sit at the bottom, above the controller's own, in the same order and
-  without their names. Each keeps its place when it has nothing to do. `side_buttons_*` in `dimens.xml` line them up.
+  button on screen: keep it that way. On screen they are stacked in the bottom corners, next to the controller's own, in the
+  same order and without their names. Each keeps its place when it has nothing to do. `side_buttons_*` in `dimens.xml` line them up.
   `ThumbButton` is the small stick that DJI calls 5D: up and down jump to the next zoom. It reaches the app through DJI's
   SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
