@@ -8,7 +8,7 @@
          them up. -->
     <dimen name="side_buttons_edge">8dp</dimen>
     <dimen name="side_button_width">76dp</dimen>
-    <dimen name="side_button_height">18dp</dimen>
+    <dimen name="side_button_height">26dp</dimen>
     <dimen name="side_button_gap">4dp</dimen>
     <!-- The angle buttons, below the small video. -->
     <dimen name="pitch_buttons_top">97dp</dimen>

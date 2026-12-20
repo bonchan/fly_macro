@@ -171,7 +171,7 @@
                 android:layout_marginBottom="@dimen/side_button_gap"
                 android:background="@drawable/button_view_background"
                 android:contentDescription="@string/macros"
-                android:padding="1dp"
+                android:padding="2dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_tune" />
         </LinearLayout>

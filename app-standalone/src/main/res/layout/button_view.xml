@@ -17,5 +17,5 @@
     android:paddingBottom="0dp"
     android:textAllCaps="false"
     android:textColor="@color/white"
-    android:textSize="11sp"
+    android:textSize="12sp"
     tools:text="Thermal" />
