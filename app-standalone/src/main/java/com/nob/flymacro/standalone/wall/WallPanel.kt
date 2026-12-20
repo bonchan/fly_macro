@@ -132,7 +132,7 @@ class WallPanel(private val root: View, private val actions: Actions) {
         }
         val nose = if (fromDeg == null || headingDeg == null) null else {
             val offDeg = degreesApart(fromDeg, headingDeg).roundToInt()
-            if (offDeg <= FACING_DEG) context.getString(R.string.nose_into_wind) else context.getString(R.string.nose_off_wind, offDeg)
+            context.getString(if (offDeg <= FACING_DEG) R.string.nose_into_wind else R.string.nose_off_wind, offDeg)
         }
         windText.text = listOfNotNull(wind, nose).joinToString("\n")
     }

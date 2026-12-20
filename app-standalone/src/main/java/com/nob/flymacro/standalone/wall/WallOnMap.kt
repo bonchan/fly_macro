@@ -22,6 +22,7 @@ import com.mapbox.mapboxsdk.style.layers.PropertyFactory.lineCap
 import com.mapbox.mapboxsdk.style.layers.PropertyFactory.lineColor
 import com.mapbox.mapboxsdk.style.layers.PropertyFactory.lineJoin
 import com.mapbox.mapboxsdk.style.layers.PropertyFactory.lineWidth
+import com.mapbox.mapboxsdk.style.layers.PropertyFactory.symbolZOrder
 import com.mapbox.mapboxsdk.style.layers.SymbolLayer
 import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.wall.Wall
@@ -60,6 +61,7 @@ class WallOnMap(widget: MapWidget, private val onTapPlace: (Double, Double, Doub
             ),
             SymbolLayer(POINTS, POINTS).withProperties(
                 iconImage(get(IMAGE)), iconAllowOverlap(true), iconIgnorePlacement(true),
+                symbolZOrder(Property.SYMBOL_Z_ORDER_SOURCE),
             ),
         )
     }

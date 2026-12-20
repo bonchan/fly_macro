@@ -24,8 +24,12 @@ object FlyWall : MacroType {
         "then flies straight there. It does not avoid obstacles."
 
     val SPEED = Setting.speed(default = 3.0, min = 0.5)
-    val RISE = Setting("rise", "Rise after each pass", "m", default = 5.0, min = -30.0, max = 30.0, step = 0.5, zeroMeans = "One pass")
-    val HIGHEST = Setting("highest", "Do not go higher than", "m", default = 0.0, min = 0.0, max = 500.0, step = 5.0, zeroMeans = "No limit")
+    val RISE = Setting(
+        "rise", "Rise after each pass", "m", default = 5.0, min = -30.0, max = 30.0, step = 0.5, zeroMeans = "One pass",
+    )
+    val HIGHEST = Setting(
+        "highest", "Do not go higher than", "m", default = 0.0, min = 0.0, max = 500.0, step = 5.0, zeroMeans = "No limit",
+    )
     override val settings = listOf(SPEED, RISE, HIGHEST)
 
     /** With less to go down, a negative rise is probably a mistake. */

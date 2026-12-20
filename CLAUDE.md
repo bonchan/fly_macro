@@ -25,7 +25,8 @@ Package `com.nob.flymacro.core`:
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
 - `drone/LocalFrame`: coordinates to metres and back, and `Leg`, a straight piece of a line or route.
-- `macro/FlightType`: what the pilot flies for. Only power lines for now.
+- `drone/Compass`: names of directions and the angle between two.
+- `macro/FlightType`: what the pilot flies for. Power lines and wall for now.
 - `macro/MacroType`: `MacroCatalog` (the macros of each type of flight), and how a macro describes itself: name, settings,
   and `plan()`.
 - `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
@@ -37,6 +38,12 @@ Package `com.nob.flymacro.core`:
   stops at the longest flight, at the pilot's usual one, or at a corner that is too sharp.
 - `macro/LastFlights`: how far the pilot went the last times. The last photo before the next macro tells where a flight
   ended, because the macro may stop too soon and the pilot then moves on.
+- `macro/FlyWall`: scans a wall of air, for gas: points A, B, C, then a rise, then C, B, A, with the nose into the
+  wind. `ContinueWall` goes on with one that stopped, with the settings of now, and `GoToPoint` flies to one point at
+  its own height. The three are a `WallFlight` along a different route. `StraightFlight` flies one straight line in
+  any direction, and tells when the drone is stuck, for example at its own height limit.
+- `wall/`: `Wall` has the pilot's points, the wind and the place to continue from, and saves them as text.
+  `WallPasses` is the order of the points: where each pass goes, and when the wall ends.
 - `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
   knows what is hidden and selected. Selecting a line forgets the direction.
 - `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo counts
@@ -47,6 +54,7 @@ Package `com.nob.flymacro.core`:
   hear about changes and about the end through `/api/changes`.
 
 To add a macro: write its class with a companion that is its `MacroType`, like `CrossLine`, and add it to `MacroCatalog`.
+Macros that only differ in their route can share a class, like those of the wall.
 The manager, the buttons and the saved settings pick it up from there. Never change the id of a macro or a setting.
 If it needs to know something new, add it to `Situation`.
 
@@ -77,6 +85,7 @@ Package `com.nob.flymacro.standalone`:
   green. With the zoom lens there is DJI's zoom bar instead. Photos are 4:3 and videos 16:9, with both lenses, so the
   frame changes shape with the camera's mode.
 - `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now.
+- `flight/OnMap`: what `LinesOnMap` and `WallOnMap` share: drawing on the map under DJI's, and taps on it.
 - `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
   photo, because DJI reports every file of it, and the last one again when the drone connects.
 - `lines/`: what is only for power lines, and `PowerLines`, its `FlightSetup`. `LineStore` keeps the lines and what the
@@ -84,10 +93,15 @@ Package `com.nob.flymacro.standalone`:
   10 minutes without use, or if the drone flies.
 - `lines/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped. Arrows
   show the direction, and green is what the inspection in use has done.
+- `wall/`: what is only for the wall, and `WallScan`, its `FlightSetup`. `WallPanel` has the wind and the points over
+  the video or the map, `WallOnMap` draws them, and `DronePlace` follows the drone for "+ Here", also a real one.
+  `WallStore` saves the wall, and where a flight along it got, as soon as it reaches each point.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
-  `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video draws
-  and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the selected
-  line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
+  `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video
+  draws and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the
+  selected line, or a made-up one if there is none. `DemoWall` is that of the wall: a stack that leaks gas, which
+  blows where the pilot set the wind, and a post for each point. Only there does the demo drone have a height limit.
+  The left dial tilts the camera and the right dial turns it.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
 - Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
@@ -165,9 +179,10 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files,
-inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and follow a
-line), and the switcher for types of flight. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
+buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ
+files, inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and
+follow a line), the switcher for types of flight, and the wall for measuring gas, also in demo mode only. Not flown or
+tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
@@ -175,8 +190,7 @@ Later: what the thermal lens sees, as a frame over the wide video. Let the pilot
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
 ### Plan: flight types
-Next to power lines, the pilot will choose between wall and odometer. The switcher is ready for them: see `types/`. Each
-one gets its own branch, and its own demo scene.
+Power lines and wall are done, in demo mode. The odometer is next. Each one gets its own branch, and its own demo scene.
 
 For all of them:
 - Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
@@ -184,16 +198,27 @@ For all of them:
 - Do not count on the app reopening by itself after a crash: Android often blocks that.
 - A macro never resumes by itself after a crash: the app offers to continue, and the pilot presses.
 
-Wall, for photogrammetry of a real wall, or for measuring gas across a "wall" of air:
-- The pilot sets points A, B, C and more if needed, from the map or with "set point here", which takes the drone's
-  position. Each point can be turned on and off, and keeps its height.
-- The drone flies A, B, C, then changes height by the rise, flies C, B, A, and so on.
-- The nose always faces the wind, whose direction the pilot sets. For gas only the sensor matters, not the camera.
-- Rise and speed are settings. The rise can be negative, to come back down. A maximum height is optional.
-- The pilot can send the drone to any of the points, at the height it was set, not at the height of a later pass.
-- To decide: where a negative rise stops (proposal: at the heights of the points), what happens at the drone's own height
-  limit, how the drone gets to a point without hitting something, and for photogrammetry, how the camera looks at the wall
-  with the nose in the wind (the Matrice 4TD may not turn its camera that far) and how often it takes photos.
+Wall, for measuring gas across a "wall" of air. Only the sensor matters there, not the camera. How it works now:
+- The wall has at least two points that are on. Their order is that of the alphabet, and letters never change.
+- Going up always starts at the first point that is on. Going down (a negative rise) starts at the height of the
+  drone, at the closest end, and ends with a pass at the heights of the points. To come back down in the middle of a
+  wall: stop, change the rise, and continue.
+- Without a highest setting it goes on up to the drone's own limit, 1 m below it because drones get slow there. If the
+  drone does not tell its limit, the macro ends when the drone stops climbing.
+- On the way to a point it climbs first, then moves, then descends. It does not avoid obstacles, and says so.
+- Continuing goes on from where the drone is if it is within 2 m of the line between the two points. If not, it goes
+  back to the last point, so nothing is left without measuring.
+- The wind can change while it flies: the drone stops, turns its nose and goes on. The points cannot.
+- A point set on the map takes the height of the last point, or else that of the drone, or else 15 m.
+- Demo mode has its own wall, so a real drone never flies to its points.
+
+Wall, still to do:
+- Photogrammetry of a real wall: how the camera looks at the wall with the nose in the wind (the Matrice 4TD may not
+  turn its camera that far), or whether the nose then faces the wall, and how often it takes photos so that they
+  overlap.
+- Heights are above the take-off point, so saved points are wrong if the drone takes off somewhere else. Before flying
+  a real drone, save where it took off with the points, and warn or correct them.
+- Ask the user whether a pause at each point would help the sensor, and which speed and rise they use.
 
 Odometer, two separate cameras with different lenses:
 - One button starts recording on both, and stops both. A second of difference is fine. Show clearly if one did not start.
@@ -221,6 +246,9 @@ Check with a real drone:
 - That the camera accepts the zoom while the video shows the wide lens: DJI's documentation asks for the zoom lens.
 - That `ZoomFrame` matches what the zoom lens sees. It takes a zoom of 1 as the wide picture.
 - That the pitch buttons reach +20.
+- That `KeyHeightLimit` tells the real height limit, and how a drone slows down near it: `StraightFlight` gives up
+  after 6 seconds without getting closer.
+- That the drone holds its place with the nose in a strong wind: `StraightFlight` wants it within half a metre at the ends.
 - That the video on screen is 4:3 in photo mode. `ZoomFrame` uses the size that the drone reports.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and

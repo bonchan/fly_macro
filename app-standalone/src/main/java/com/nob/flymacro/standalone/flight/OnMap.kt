@@ -91,10 +91,11 @@ abstract class OnMap(private val widget: MapWidget, private val sources: List<St
     /** Moves the map to show all of [points]. */
     protected fun goTo(points: List<GeoPoint>) {
         val places = points.map { LatLng(it.latitude, it.longitude) }.distinct()
-        val move = when (places.size) {
-            0 -> return
-            1 -> CameraUpdateFactory.newLatLngZoom(places.single(), CLOSE_ZOOM)
-            else -> CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(places).build(), pixels(MARGIN_DP).toInt())
+        if (places.isEmpty()) return
+        val move = if (places.size == 1) {
+            CameraUpdateFactory.newLatLngZoom(places.single(), CLOSE_ZOOM)
+        } else {
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(places).build(), pixels(MARGIN_DP).toInt())
         }
         map?.animateCamera(move)
     }

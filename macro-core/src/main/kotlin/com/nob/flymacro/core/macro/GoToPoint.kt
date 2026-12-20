@@ -30,9 +30,7 @@ object GoToPoint : MacroType {
         val macro = WallFlight(
             this, drone, situation.wall.windFromDeg ?: drone.headingDeg, values[SPEED], WallRoute.to(goal, drone),
         )
-        return MacroPlan.Ready(
-            macro,
-            "${point.name} at ${point.heightM.roundToInt()} m, ${drone.metresTo(goal).roundToInt()} m away. Look out for obstacles",
-        )
+        val place = "${point.name} at ${point.heightM.roundToInt()} m, ${drone.metresTo(goal).roundToInt()} m away"
+        return MacroPlan.Ready(macro, "$place. Look out for obstacles")
     }
 }
