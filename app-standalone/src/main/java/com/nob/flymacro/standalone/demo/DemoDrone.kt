@@ -11,6 +11,8 @@ import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.standalone.dji.M300
 import com.nob.flymacro.standalone.dji.limitsOf
 import com.nob.flymacro.standalone.flight.Camera
+import com.nob.flymacro.standalone.flight.PHOTO_SHAPE
+import com.nob.flymacro.standalone.flight.VIDEO_SHAPE
 import dji.sdk.keyvalue.key.AirLinkKey
 import dji.sdk.keyvalue.key.BatteryKey
 import dji.sdk.keyvalue.key.CameraKey
@@ -72,6 +74,7 @@ data class DemoCamera(
     val pitchDeg: Double = 0.0,
     val lens: CameraVideoStreamSourceType = CameraVideoStreamSourceType.WIDE_CAMERA,
     val zoom: Double = 1.0,
+    val shape: Double = VIDEO_SHAPE,
 )
 
 /**
@@ -415,6 +418,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
                 CameraVideoStreamSourceType.INFRARED_CAMERA -> read(CameraKey.KeyThermalZoomRatios)
                 else -> null
             } ?: 1.0,
+            shape = if (read(CameraKey.KeyCameraMode)?.isPhotoMode == true) PHOTO_SHAPE else VIDEO_SHAPE,
         )
     }
 

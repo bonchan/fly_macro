@@ -7,6 +7,10 @@ enum class Camera(val isForFlying: Boolean = false) {
 
 enum class Lens { WIDE, ZOOM, THERMAL, NDVI, VISIBLE, POINT_CLOUD }
 
+/** Width divided by height. Photos use the whole sensor, and videos leave out its top and bottom. */
+const val PHOTO_SHAPE = 4.0 / 3.0
+const val VIDEO_SHAPE = 16.0 / 9.0
+
 /** Something the main video can show: a camera, and which of its lenses. Null keeps the camera's current lens. */
 data class CameraView(val camera: Camera, val lens: Lens? = null)
 

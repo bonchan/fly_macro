@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Based on uxsdk_activity_default_layout.xml from DJI's UI kit. The widgets keep DJI's ids, sizes and places,
-     except takeoff and return to home, which moved to make room for our buttons on the left. -->
+     except takeoff, which moved next to the map to make room for our buttons on the left. There is no button to return
+     home: the controller has its own. -->
 <androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -130,13 +131,13 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
 
-        <!-- Filled by PitchButtons. Side by side, to stay clear of the takeoff button on a small screen. -->
+        <!-- Filled by PitchButtons, which moves it beside the buttons above if the screen is too short. -->
         <LinearLayout
             android:id="@+id/pitch_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/flight_margin"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/view_buttons" />
 
@@ -386,16 +387,7 @@
             android:layout_margin="@dimen/flight_margin"
             android:padding="3dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
-
-        <dji.v5.ux.flight.returnhome.ReturnHomeWidget
-            android:id="@+id/widget_return_to_home"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_margin="@dimen/flight_margin"
-            android:padding="3dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toEndOf="@id/widget_take_off" />
+            app:layout_constraintEnd_toStartOf="@id/swap_map" />
 
         <TextView
             android:id="@+id/demo_banner"

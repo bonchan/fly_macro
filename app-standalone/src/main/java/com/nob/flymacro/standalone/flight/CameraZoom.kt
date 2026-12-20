@@ -1,7 +1,5 @@
 package com.nob.flymacro.standalone.flight
 
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.nob.flymacro.standalone.dji.djiType
@@ -20,14 +18,11 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable
  */
 class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> Unit) {
     private val drone = DJISDKModel.getInstance()
-    private val main = Handler(Looper.getMainLooper())
-    private val repeat = Runnable { step() }
     private var active = CompositeDisposable()
 
     private var camera: Camera? = null
-    private var range = DEFAULT_RANGE
+    private var gears = DEFAULT_GEARS
     private var goal = ZoomGoal()
-    private var zoomIn: Boolean? = null
 
     /** DJI gets one zoom at a time. The newest one waits here until it answers. */
     private var waiting: Double? = null
@@ -38,6 +33,10 @@ class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> 
 
     val isMoving: Boolean get() = goal.isMoving
 
+    /** Width divided by height of what the camera takes now, a photo or a video. */
+    var shotShape = PHOTO_SHAPE
+        private set
+
     /** Changes to the zoom lens of another camera. */
     fun use(camera: Camera?) {
         if (camera == this.camera) return
@@ -45,8 +44,11 @@ class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> 
         this.camera = camera
         if (camera != null) {
             listen(camera, CameraKey.KeyCameraZoomRatiosRange) { new ->
-                val gears = new.gears?.takeIf { it.isNotEmpty() } ?: return@listen
-                range = gears.min().toDouble()..gears.max().toDouble()
+                new.gears?.takeIf { it.isNotEmpty() }?.let { gears = it.map(Int::toDouble).sorted() }
+            }
+            listen(camera, CameraKey.KeyCameraMode) {
+                shotShape = if (it.isPhotoMode) PHOTO_SHAPE else VIDEO_SHAPE
+                onChange()
             }
             listen(camera, CameraKey.KeyCameraZoomRatios) {
                 goal.onZoom(it, SystemClock.elapsedRealtime())
@@ -56,41 +58,29 @@ class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> 
         onChange()
     }
 
-    /** Zooms in (true) or out (false) until this is called with null. */
-    fun hold(zoomIn: Boolean?) {
-        if (zoomIn == this.zoomIn) return
-        this.zoomIn = zoomIn
-        main.removeCallbacks(repeat)
-        if (zoomIn != null) step()
+    /** Jumps to the next zoom, like the buttons of DJI's zoom bar. */
+    fun step(zoomIn: Boolean) {
+        waiting = goal.step(zoomIn, gears, SystemClock.elapsedRealtime()) ?: return
+        send()
+        onChange()
     }
 
     fun refresh() {
-        if (!goal.isMoving || isSending || zoomIn != null) return
+        if (!goal.isMoving || isSending) return
         goal.settle(SystemClock.elapsedRealtime())
         if (!goal.isMoving) onChange()
     }
 
     fun stop() {
-        hold(null)
         active.dispose()
         drone.removeListener(this)
         active = CompositeDisposable()
         camera = null
-        range = DEFAULT_RANGE
+        gears = DEFAULT_GEARS
+        shotShape = PHOTO_SHAPE
         goal = ZoomGoal()
         waiting = null
         isSending = false
-    }
-
-    private fun step() {
-        val zoomIn = zoomIn ?: return
-        if (camera == null) return
-        goal.step(zoomIn, range, SystemClock.elapsedRealtime())?.let {
-            waiting = it
-            send()
-            onChange()
-        }
-        main.postDelayed(repeat, REPEAT_MS)
     }
 
     private fun send() {
@@ -109,7 +99,6 @@ class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> 
                     Log.w(TAG, "Could not zoom to $ratio: $it")
                     isSending = false
                     waiting = null
-                    hold(null)
                     goal.forget()
                     onChange()
                     onFailure()
@@ -130,9 +119,8 @@ class CameraZoom(private val onChange: () -> Unit, private val onFailure: () -> 
 
     private companion object {
         const val TAG = "CameraZoom"
-        const val REPEAT_MS = 100L
 
         /** What DJI's zoom bar assumes until the camera tells its own. */
-        val DEFAULT_RANGE = 2.0..200.0
+        val DEFAULT_GEARS = listOf(2.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0, 200.0)
     }
 }

@@ -400,13 +400,13 @@ class FlightActivity : AppCompatActivity() {
     private fun showZoom() {
         val ratio = zoom.ratio
         zoomFrame.isVisible = ratio != null && cameras.lens == Lens.WIDE
-        if (ratio != null && zoomFrame.isVisible) zoomFrame.show(ratio, zoom.isMoving, videoShape())
+        if (ratio != null && zoomFrame.isVisible) zoomFrame.show(ratio, zoom.isMoving, videoShape(), zoom.shotShape)
     }
 
     /** Width divided by height of the main video, which depends on the camera and its mode. Null if not known. */
     private fun videoShape(): Double? {
-        val camera = cameras.sources.main
-        if (demo != null || camera == null) return null
+        demo?.let { return it.camera.shape }
+        val camera = cameras.sources.main ?: return null
         val frame = MediaDataCenter.getInstance().cameraStreamManager.getAircraftStreamFrameInfo(camera.djiType) ?: return null
         return if (frame.width > 0 && frame.height > 0) frame.width.toDouble() / frame.height else null
     }
@@ -507,7 +507,7 @@ class FlightActivity : AppCompatActivity() {
         super.onResume()
         map.onResume()
         ViewUtil.setKeepScreen(this, true)
-        thumbButton = ThumbButton(zoom::hold)
+        thumbButton = ThumbButton(zoom::step)
         resumed = CompositeDisposable(
             warnings.closeButtonPressed().observeOn(AndroidSchedulers.mainThread())
                 .subscribe { if (it) warnings.isVisible = false },
@@ -524,7 +524,6 @@ class FlightActivity : AppCompatActivity() {
     override fun onPause() {
         resumed.dispose()
         thumbButton?.stop()
-        zoom.hold(null)
         map.onPause()
         ViewUtil.setKeepScreen(this, false)
         super.onPause()

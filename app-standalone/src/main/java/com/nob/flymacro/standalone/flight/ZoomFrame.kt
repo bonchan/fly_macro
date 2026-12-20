@@ -13,6 +13,7 @@ import kotlin.math.min
 /**
  * Over the video of the wide lens: what the zoom lens sees, like in DJI Pilot. Yellow until the lens gets there, then green.
  * It is an estimate: a zoom of 1 is taken as the wide picture, and both lenses as looking at the same point.
+ * It has the shape of what the camera takes now, so for photos it is taller than for videos.
  */
 class ZoomFrame(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val density = resources.displayMetrics.density
@@ -29,13 +30,18 @@ class ZoomFrame(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private var ratio = 1.0
     private var isMoving = false
     private var pictureShape: Double? = null
+    private var shotShape = PHOTO_SHAPE
 
-    /** [pictureShape] is the width of the video divided by its height, or null if it fills this view. */
-    fun show(ratio: Double, isMoving: Boolean, pictureShape: Double?) {
-        if (ratio == this.ratio && isMoving == this.isMoving && pictureShape == this.pictureShape) return
+    /**
+     * @param pictureShape width of the video on screen divided by its height, or null if it fills this view
+     * @param shotShape the same for what the camera takes
+     */
+    fun show(ratio: Double, isMoving: Boolean, pictureShape: Double?, shotShape: Double) {
+        if (ratio == this.ratio && isMoving == this.isMoving && pictureShape == this.pictureShape && shotShape == this.shotShape) return
         this.ratio = ratio
         this.isMoving = isMoving
         this.pictureShape = pictureShape
+        this.shotShape = shotShape
         invalidate()
     }
 
@@ -45,7 +51,7 @@ class ZoomFrame(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         val pictureWidth = min(width.toDouble(), height * shape)
         val scale = max(1.0, ratio)
         val halfWidth = max(pictureWidth / scale / 2, SMALLEST_DP * density.toDouble()).toFloat()
-        val halfHeight = (halfWidth / shape).toFloat()
+        val halfHeight = (halfWidth / shotShape).toFloat()
         val x = width / 2f
         val y = height / 2f
         val colour = if (isMoving) movingColour else readyColour

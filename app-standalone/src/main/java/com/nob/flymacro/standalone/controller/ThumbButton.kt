@@ -11,13 +11,16 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
  * The small stick for the thumb that DJI calls the 5D button. It always reads the real controller, in demo mode too,
  * and sends nothing.
  *
- * @param onMove called on the main thread: true is up, false is down, and null is neither
+ * @param onPress called on the main thread, once for every time the pilot pushes it up or down
  */
-class ThumbButton(onMove: (up: Boolean?) -> Unit) {
+class ThumbButton(onPress: (up: Boolean) -> Unit) {
+    private var last: Boolean? = null
     private val listening = RxUtil.addListener(KeyTools.createKey(RemoteControllerKey.KeyFiveDimensionPressedStatus), this)
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe({
-            onMove(if (it.upwards == true) true else if (it.downwards == true) false else null)
+            val up = if (it.upwards == true) true else if (it.downwards == true) false else null
+            if (up != last && up != null) onPress(up)
+            last = up
         }, { Log.w("ThumbButton", "No thumb button: $it") })
 
     fun stop() {

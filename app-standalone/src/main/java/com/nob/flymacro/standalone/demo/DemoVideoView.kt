@@ -5,11 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.View
+import com.nob.flymacro.standalone.flight.VIDEO_SHAPE
 import dji.sdk.keyvalue.value.camera.CameraVideoStreamSourceType
 import dji.sdk.keyvalue.value.common.ComponentIndexType
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -34,20 +36,30 @@ class DemoVideoView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var view = DemoCamera()
     private var focal = 1.0
+
+    /** The picture, which can leave black bars at the sides, like DJI's video. */
+    private var pictureWidth = 0.0
+    private var pictureHeight = 0.0
     private var line = 1f
 
     override fun onDraw(canvas: Canvas) {
         val fpv = shownCamera() == ComponentIndexType.FPV
-        view = drone.camera.let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0) else it }
+        view = drone.camera.let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0, shape = VIDEO_SHAPE) else it }
+        pictureWidth = min(width.toDouble(), height * view.shape)
+        pictureHeight = pictureWidth / view.shape
         val isThermal = !fpv && view.lens == CameraVideoStreamSourceType.INFRARED_CAMERA
         val colours = if (isThermal) thermal else daylight
-        focal = width / 2.0 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
-        line = width / 600f
+        focal = pictureWidth / 2 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
+        line = (pictureWidth / 600).toFloat()
 
+        canvas.drawColor(Color.BLACK)
+        canvas.translate(((width - pictureWidth) / 2).toFloat(), ((height - pictureHeight) / 2).toFloat())
+        canvas.clipRect(0f, 0f, pictureWidth.toFloat(), pictureHeight.toFloat())
         canvas.drawColor(colours.sky)
         paint.color = colours.ground
-        val horizon = height / 2.0 + focal * tan(Math.toRadians(view.pitchDeg.coerceIn(-89.0, 89.0)))
-        canvas.drawRect(0f, horizon.coerceIn(0.0, height.toDouble()).toFloat(), width.toFloat(), height.toFloat(), paint)
+        val horizon = pictureHeight / 2 + focal * tan(Math.toRadians(view.pitchDeg.coerceIn(-89.0, 89.0)))
+        val top = horizon.coerceIn(0.0, pictureHeight).toFloat()
+        canvas.drawRect(0f, top, pictureWidth.toFloat(), pictureHeight.toFloat(), paint)
 
         drawGround(canvas, colours)
         drawPowerLine(canvas, colours)
@@ -112,8 +124,8 @@ class DemoVideoView(
         return DoubleArray(3) { behind[it] + (ahead[it] - behind[it]) * share }
     }
 
-    private fun screenX(point: DoubleArray) = (width / 2.0 + focal * point[1] / point[0]).toFloat()
-    private fun screenY(point: DoubleArray) = (height / 2.0 - focal * point[2] / point[0]).toFloat()
+    private fun screenX(point: DoubleArray) = (pictureWidth / 2 + focal * point[1] / point[0]).toFloat()
+    private fun screenY(point: DoubleArray) = (pictureHeight / 2 - focal * point[2] / point[0]).toFloat()
 
     private companion object {
         const val FRAME_MS = 40L

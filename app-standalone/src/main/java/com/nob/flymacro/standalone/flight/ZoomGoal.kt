@@ -1,7 +1,6 @@
 package com.nob.flymacro.standalone.flight
 
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** The zoom the pilot asked for and the one the camera has: the lens takes a moment to get there. */
 class ZoomGoal {
@@ -24,12 +23,11 @@ class ZoomGoal {
         if (asked?.let { abs(it - ratio) < SAME } == true) asked = null
     }
 
-    /** Asks for a bit more or less zoom, and returns the new goal. Null when there is nothing to change. */
-    fun step(zoomIn: Boolean, range: ClosedFloatingPointRange<Double>, timeMs: Long): Double? {
+    /** Asks for the next of [gears], which go from small to large, and returns it. Null when there are no more. */
+    fun step(zoomIn: Boolean, gears: List<Double>, timeMs: Long): Double? {
         val from = ratio ?: return null
-        val wanted = if (zoomIn) maxOf(from * STEP, from + SMALLEST) else minOf(from / STEP, from - SMALLEST)
-        val goal = ((wanted * 10).roundToInt() / 10.0).coerceIn(range)
-        if (abs(goal - from) < SAME) return null
+        val next = if (zoomIn) gears.firstOrNull { it > from + SAME } else gears.lastOrNull { it < from - SAME }
+        val goal = next ?: return null
         asked = goal.takeUnless { it == now }
         lastChangeMs = timeMs
         return goal
@@ -46,9 +44,6 @@ class ZoomGoal {
     }
 
     private companion object {
-        /** Repeated 10 times a second, this doubles the zoom in about a second. */
-        const val STEP = 1.08
-        const val SMALLEST = 0.1
         const val SAME = 0.05
         const val SETTLE_MS = 3000L
     }
