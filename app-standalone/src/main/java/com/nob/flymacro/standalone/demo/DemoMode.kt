@@ -1,5 +1,7 @@
 package com.nob.flymacro.standalone.demo
 
+import com.nob.flymacro.core.lines.PowerLine
+import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.dji.DjiConnection
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +30,14 @@ object DemoMode {
         }
     }
 
-    /** Returns whether demo mode is on. */
-    fun enter(): Boolean {
+    /** Starts next to [line], or to a made-up one. Returns whether demo mode is on. */
+    fun enter(line: PowerLine?): Boolean {
         if (DjiConnection.status.value.droneConnected) return false
-        if (_drone.value == null) _drone.value = DemoDrone().apply { start(RemoteSticks()) }
+        if (_drone.value == null) {
+            val landscape = line?.let(DemoLandscape::nextTo)
+                ?: DemoLandscape.madeUp(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
+            _drone.value = DemoDrone(landscape).apply { start(RemoteSticks()) }
+        }
         return true
     }
 

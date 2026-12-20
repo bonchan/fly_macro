@@ -71,7 +71,7 @@ class DemoVideoView(
 
     private fun drawPowerLine(canvas: Canvas, colours: Colours) {
         paint.color = colours.line
-        for ((from, to, isWire) in DemoLandscape.beams) {
+        for ((from, to, isWire) in drone.landscape.beams) {
             segment(canvas, from.northM, from.eastM, from.upM, to.northM, to.eastM, to.upM, if (isWire) 1.5f else 3f)
         }
     }

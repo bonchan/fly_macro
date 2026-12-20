@@ -1,5 +1,6 @@
 package com.nob.flymacro.standalone.flight
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
@@ -30,6 +31,8 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.core.lines.LineMap
+import com.nob.flymacro.core.lines.PowerLine
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
@@ -39,6 +42,8 @@ import com.nob.flymacro.standalone.demo.DemoVideoView
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.toCamera
+import com.nob.flymacro.standalone.lines.LineStore
+import com.nob.flymacro.standalone.lines.LinesActivity
 import dji.sdk.keyvalue.value.common.CameraLensType
 import dji.sdk.keyvalue.value.common.ComponentIndexType
 import dji.v5.common.utils.GeoidManager
@@ -96,7 +101,8 @@ class FlightActivity : AppCompatActivity() {
     private val touchFocus by lazy { findViewById<FPVInteractionWidget>(R.id.widget_fpv_interaction) }
     private val mapHolder by lazy { findViewById<MapHolder>(R.id.map_holder) }
     private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
-    private val centreMap by lazy { findViewById<Button>(R.id.centre_map) }
+    private val centreMap by lazy { findViewById<View>(R.id.centre_map) }
+    private val goToLine by lazy { findViewById<View>(R.id.go_to_line) }
     private val viewButtons by lazy { findViewById<LinearLayout>(R.id.view_buttons) }
     private val situation by lazy { findViewById<HorizontalSituationIndicatorWidget>(R.id.widget_horizontal_situation_indicator) }
     private val fpvDisplay by lazy { findViewById<PrimaryFlightDisplayWidget>(R.id.widget_fpv_flight_display_widget) }
@@ -118,8 +124,8 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
-    private val lineOnMap by lazy { LineOnMap(map) }
-    private val macros by lazy { MacroPanel(this, demo, hasSideButtons, lineOnMap::show) }
+    private val linesOnMap by lazy { LinesOnMap(map, ::select) }
+    private val macros by lazy { MacroPanel(this, demo, hasSideButtons) }
     private var lens = CameraLensType.UNKNOWN
     private var mapIsLarge = false
     private var mapFollowsDrone = true
@@ -172,8 +178,10 @@ class FlightActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DemoMode.drone.collect { if (it !== demo) leaveDemo() } }
+                launch { LineStore.changes.collect(::showLines) }
                 while (true) {
                     macros.refresh()
+                    linesOnMap.refresh()
                     delay(MACRO_REFRESH_MS)
                 }
             }
@@ -229,13 +237,21 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private fun setUpMap() {
-        map.initMapLibreMap(applicationContext) {
-            it.uiSettings?.setZoomControlsEnabled(false)
-            lineOnMap.onMapReady()
-        }
+        map.initMapLibreMap(applicationContext) { it.uiSettings?.setZoomControlsEnabled(false) }
         map.onCreate(null)
         mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
         centreMap.setOnClickListener { followDrone(true) }
+        goToLine.setOnClickListener {
+            followDrone(false)
+            linesOnMap.goToLines()
+        }
+        findViewById<View>(R.id.open_lines).setOnClickListener {
+            if (macros.isRunning) {
+                macros.show(getString(R.string.stop_macro_first))
+            } else {
+                startActivity(Intent(this, LinesActivity::class.java))
+            }
+        }
         findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
     }
 
@@ -283,13 +299,27 @@ class FlightActivity : AppCompatActivity() {
         mainVideo.layoutParams = if (mapIsLarge) small else large
         (if (mapIsLarge) mainVideo else mapHolder).bringToFront()
         smallVideo.bringToFront()
+        findViewById<View>(R.id.map_buttons).isVisible = mapIsLarge
         followDrone(true)
     }
 
     private fun followDrone(follow: Boolean) {
         mapFollowsDrone = follow
         map.setMapCenterLock(if (follow) MapWidget.MapCenterLock.AIRCRAFT else MapWidget.MapCenterLock.NONE)
-        centreMap.isVisible = mapIsLarge && !follow
+        centreMap.isVisible = !follow
+    }
+
+    private fun showLines(lines: LineMap) {
+        linesOnMap.show(lines)
+        goToLine.isVisible = lines.lines.isNotEmpty()
+    }
+
+    /** The pilot tapped a line on the map. Not during a macro, which goes on along the line it started with. */
+    private fun select(line: PowerLine) {
+        if (macros.isRunning) return macros.show(getString(R.string.stop_macro_first))
+        LineStore.update { it.toggle(line) }
+        val selected = LineStore.map.selected
+        macros.show(if (selected == null) getString(R.string.nothing_selected) else getString(R.string.selected, selected.name))
     }
 
     //endregion
@@ -367,7 +397,6 @@ class FlightActivity : AppCompatActivity() {
         val side = SideButton.of(event.keyCode) ?: return super.dispatchKeyEvent(event)
         if (event.action != KeyEvent.ACTION_DOWN) return true
         when {
-            event.repeatCount == HOLD_REPEATS -> macros.hold(side)
             event.repeatCount > 0 -> Unit
             side in SideButton.FOR_MACROS -> macros.press(side)
             else -> viewActions().find { it.side == side }?.run?.invoke()
@@ -467,9 +496,6 @@ class FlightActivity : AppCompatActivity() {
     private companion object {
         const val MAP_IS_LARGE = "mapIsLarge"
         const val MACRO_REFRESH_MS = 200L
-
-        /** Android repeats a key after half a second, and then 20 times a second: this is one second. */
-        const val HOLD_REPEATS = 10
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
     }
 }

@@ -9,8 +9,6 @@ import com.nob.flymacro.core.drone.SimulatedDrone.Phase
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
-import com.nob.flymacro.core.macro.MarkedLine
-import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.flight.Camera
 import dji.sdk.keyvalue.key.AirLinkKey
 import dji.sdk.keyvalue.key.BatteryKey
@@ -75,10 +73,12 @@ data class DemoCamera(
 /**
  * A pretend M300 with a Zenmuse H20T. DJI's widgets ask it instead of DJI's SDK while demo mode is on,
  * and nothing they send to it reaches a real drone.
+ *
+ * @property landscape what it sees, and where it starts
  */
-class DemoDrone : DroneSource {
+class DemoDrone(val landscape: DemoLandscape) : DroneSource {
     private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
-    private val flight = SimulatedDrone(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE, limits)
+    private val flight = SimulatedDrone(landscape.home.latitude, landscape.home.longitude, limits)
 
     /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
     private val values = ConcurrentHashMap<String, BehaviorProcessor<Any>>()
@@ -103,9 +103,6 @@ class DemoDrone : DroneSource {
         private set
 
     private val macros = MacroRunner(limits) { macroStatus = it }
-
-    /** What the pilot marked since demo mode started. */
-    val line = MarkedLine()
 
     fun startMacro(macro: Macro) = macros.start(macro)
 
@@ -190,7 +187,7 @@ class DemoDrone : DroneSource {
         publish(AirLinkKey.KeyConnection, true)
         publish(RemoteControllerKey.KeyConnection, true)
 
-        val home = LocationCoordinate2D(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
+        val home = LocationCoordinate2D(landscape.home.latitude, landscape.home.longitude)
         publish(FlightControllerKey.KeyHomeLocation, home)
         publish(FlightControllerKey.KeyTakeoffLocationAltitude, 0.0)
         publish(FlightControllerKey.KeyGoHomeHeight, flight.returnHeightM.toInt())
@@ -355,7 +352,7 @@ class DemoDrone : DroneSource {
     private fun measure(): Double? {
         if (read(CameraKey.KeyLaserMeasureEnabled) != true) return null
         val eye = Point(camera.northM, camera.eastM, camera.heightM)
-        return DemoLandscape.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
+        return landscape.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
     }
 
     private fun updateCamera() {

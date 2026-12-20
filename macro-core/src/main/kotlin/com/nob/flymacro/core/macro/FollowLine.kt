@@ -10,10 +10,11 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * Flies along a power line, as far from it as the drone is at the start: to the side and in height.
- * The nose keeps its angle to the line, so the camera keeps looking at it.
+ * Flies along a power line, as far to its side as the drone is at the start. The nose keeps its angle to the line, so
+ * the camera keeps looking at it.
  *
- * It only knows the points of the line it was given. The wires hang lower between them.
+ * It only compares the heights of the line with each other, to climb and descend with it. How high the drone is above
+ * the wires is up to the pilot: the file counts from sea level and the drone from where it took off.
  */
 class FollowLine private constructor(
     private val start: DroneState,
@@ -73,12 +74,12 @@ class FollowLine private constructor(
     companion object : MacroType {
         override val id = "follow-line"
         override val name = "Follow line"
-        override val description = "Flies along the line at the distance and height the drone has when it starts, and " +
-            "keeps looking the same way. Mark at least two points of the line with the laser first, such as the tops of " +
-            "two towers. It flies towards the last point, or back from there."
+        override val description = "Flies along the line you selected on the map, as far to its side as the drone is " +
+            "when it starts, and keeps looking the same way. It goes to the side the nose leans to. If the file has the " +
+            "heights of the line, the drone climbs and descends with it. If not, it stays level: watch the ground."
 
         val SPEED = Setting("speed", "Speed", "m/s", default = 3.0, min = 0.5, max = 10.0, step = 0.5)
-        val MIN_AWAY = Setting("min-away", "Closest to the line", "m", default = 5.0, min = 3.0, max = 50.0, step = 1.0)
+        val MIN_AWAY = Setting("min-away", "Closest to its side", "m", default = 5.0, min = 0.0, max = 50.0, step = 1.0)
         val MAX_LENGTH = Setting("max-length", "Longest flight", "m", default = 500.0, min = 50.0, max = 3000.0, step = 50.0)
         override val settings = listOf(SPEED, MIN_AWAY, MAX_LENGTH)
 
@@ -91,43 +92,57 @@ class FollowLine private constructor(
         private const val MAX_START_MPS = 1.0
         private const val MAX_SLOPE = 0.7
         private const val MIN_LENGTH_M = 5.0
+
+        /** Closer to a right angle, a small movement would be enough to send the drone the other way. */
+        private const val MIN_LEAN_DEG = 5.0
+        private const val MAX_CORNER_DEG = 100.0
+        private val COMPASS = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
         private const val SAME_PLACE_M = 1.0
 
         override fun plan(situation: Situation, values: SettingValues): MacroPlan {
             val state = situation.drone
             if (!state.acceptsCommands) return MacroPlan.NotReady("Take off first")
 
-            val frame = LocalFrame(state.latitude, state.longitude)
-            val here = frame.toLocal(state.position)
-            val points = situation.line.map(frame::toLocal).withoutRepeats()
-            if (points.size < 2) return MacroPlan.NotReady("Mark at least two points of the line")
+            val line = situation.line ?: return MacroPlan.NotReady("Select a line on the map first")
             if (state.speedMps > MAX_START_MPS) return MacroPlan.NotReady("Stop the drone first")
 
-            val place = Place(points, here).takeIf { it.toGoM >= MIN_LENGTH_M } ?: Place(points.reversed(), here)
-            val awayM = hypot(place.rightM, place.aboveM)
-            val minM = values[MIN_AWAY]
-            val reason = when {
-                place.toGoM < MIN_LENGTH_M -> "The line is too short"
-                place.aboveM < 0 && abs(place.rightM) < minM -> "The drone is under the line"
-                awayM < minM -> "Only ${awayM.toInt()} m from the line, needs ${minM.toInt()}"
-                awayM > MAX_AWAY_M -> "Too far from the line: ${ceil(awayM).toInt()} m"
-                else -> null
-            }
-            if (reason != null) return MacroPlan.NotReady(reason)
+            val frame = LocalFrame(state.latitude, state.longitude)
+            val here = frame.toLocal(state.position)
+            val points = line.points.map(frame::toLocal).withoutRepeats()
+                .map { if (line.hasHeights) it else it.copy(upM = here.upM) }
+            if (points.size < 2) return MacroPlan.NotReady("The line is too short")
 
-            val legs = place.route()?.zipWithNext(::Leg)
-                ?: return MacroPlan.NotReady("The line turns too sharply to follow from here")
+            val forth = Place(points, here)
+            if (forth.distanceM > MAX_AWAY_M) {
+                return MacroPlan.NotReady("Too far from the line: ${ceil(forth.distanceM).toInt()} m")
+            }
+            val leanDeg = 90 - abs(turnBetween(forth.courseDeg, state.headingDeg))
+            if (abs(leanDeg) < MIN_LEAN_DEG) return MacroPlan.NotReady("Turn the nose a bit to the side you want to go")
+            val place = if (leanDeg > 0) forth else Place(points.asReversed(), here)
+
+            val sideM = abs(place.rightM)
+            val minM = values[MIN_AWAY]
+            if (place.toGoM < MIN_LENGTH_M) return MacroPlan.NotReady("The line ends here. Turn the nose to go back")
+            if (sideM < minM) {
+                return MacroPlan.NotReady("Only ${sideM.toInt()} m to the side of the line, needs ${minM.toInt()}")
+            }
+            val legs = place.route(values[MAX_LENGTH]).zipWithNext(::Leg)
             val macro = FollowLine(state, frame, legs, values[SPEED])
             return when {
-                macro.lengthM > values[MAX_LENGTH] ->
-                    MacroPlan.NotReady("Too long: ${ceil(macro.lengthM).toInt()} m, limit ${values[MAX_LENGTH].toInt()}")
+                macro.lengthM < MIN_LENGTH_M -> MacroPlan.NotReady("The line turns too sharply to follow from here")
                 legs.any { abs(it.slope) > MAX_SLOPE } -> MacroPlan.NotReady("The line is too steep")
-                else -> MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m, ${awayM.roundToInt()} m from it")
+                else -> {
+                    val way = COMPASS[(legs.first().courseDeg / 45).roundToInt() % COMPASS.size]
+                    val level = if (line.hasHeights) "" else ", level"
+                    MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m $way, ${sideM.roundToInt()} m from its side$level")
+                }
             }
         }
 
-        private fun List<LocalPoint>.withoutRepeats() = fold(emptyList<LocalPoint>()) { kept, point ->
-            if (kept.isNotEmpty() && kept.last().distanceTo(point) < SAME_PLACE_M) kept else kept + point
+        private fun List<LocalPoint>.withoutRepeats(): List<LocalPoint> {
+            val kept = mutableListOf<LocalPoint>()
+            for (point in this) if (kept.isEmpty() || kept.last().distanceTo(point) >= SAME_PLACE_M) kept += point
+            return kept
         }
 
         private fun LocalPoint.distanceTo(other: LocalPoint) = hypot(northM - other.northM, eastM - other.eastM)
@@ -138,14 +153,7 @@ class FollowLine private constructor(
             private val index: Int
 
             init {
-                val nearest = legs.indices.minBy { i ->
-                    val leg = legs[i]
-                    // The ends of the line go on for ever, its corners do not.
-                    val from = if (i == 0) Double.NEGATIVE_INFINITY else 0.0
-                    val to = if (i == legs.lastIndex) Double.POSITIVE_INFINITY else leg.lengthM
-                    val alongM = leg.alongM(here)
-                    hypot(leg.rightM(here), alongM - alongM.coerceIn(from, to))
-                }
+                val nearest = legs.indices.minBy { distanceTo(legs[it]) }
                 val isPast = legs[nearest].alongM(here) > legs[nearest].lengthM - SAME_PLACE_M
                 index = if (isPast && nearest < legs.lastIndex) nearest + 1 else nearest
             }
@@ -153,23 +161,44 @@ class FollowLine private constructor(
             private val leg = legs[index]
             private val alongM = leg.alongM(here)
 
+            val courseDeg = leg.courseDeg
             val rightM = leg.rightM(here)
-            val aboveM = here.upM - leg.heightAt(alongM)
+            val distanceM = distanceTo(leg)
+            private val aboveM = here.upM - leg.heightAt(alongM)
             val toGoM = leg.lengthM - alongM + legs.drop(index + 1).sumOf { it.lengthM }
 
-            /** The line moved to where the drone is, from the drone to the end. Null if a corner does not fit. */
-            fun route(): List<LocalPoint>? {
+            private fun distanceTo(leg: Leg): Double {
+                val alongM = leg.alongM(here)
+                return hypot(leg.rightM(here), alongM - alongM.coerceIn(0.0, leg.lengthM))
+            }
+
+            /**
+             * The line moved to where the drone is, from the drone to the end or until it is [maxM] long. It ends early
+             * at a corner that does not fit, so it may have no more than the place of the drone.
+             */
+            fun route(maxM: Double): List<LocalPoint> {
                 val route = mutableListOf(here)
-                if (alongM < -SAME_PLACE_M) route += corner(leg.from, leg, leg)
+                var leftM = maxM
+
+                /** Returns whether the route goes on after this point. */
+                fun add(point: LocalPoint): Boolean {
+                    val next = Leg(route.last(), point)
+                    route += if (next.lengthM > leftM) next.at(leftM) else point
+                    leftM -= next.lengthM
+                    return leftM > 0
+                }
+
+                if (alongM < -SAME_PLACE_M && !add(corner(leg.from, leg, leg))) return route
                 for (i in index + 1..line.lastIndex) {
                     val before = legs[i - 1]
                     val after = legs.getOrElse(i) { before }
-                    if (abs(turnBetween(before.courseDeg, after.courseDeg)) > 100.0) return null
-
-                    val next = corner(line[i], before, after)
+                    val isSharp = abs(turnBetween(before.courseDeg, after.courseDeg)) > MAX_CORNER_DEG
+                    val isLast = isSharp || i == line.lastIndex
+                    val next = corner(line[i], before, if (isSharp) before else after)
                     val progressM = before.alongM(next) - before.alongM(route.last())
-                    if (progressM <= 0) return null
-                    if (progressM > SAME_PLACE_M || i == line.lastIndex) route += next
+                    if (progressM <= 0) break
+                    if ((progressM > SAME_PLACE_M || isLast) && !add(next)) break
+                    if (isLast) break
                 }
                 return route
             }

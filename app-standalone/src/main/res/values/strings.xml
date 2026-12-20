@@ -23,7 +23,6 @@
     <string name="done">Done</string>
     <string name="macro_buttons_explanation">Choose what each button does. They are all on the flight screen too, so this also works on a controller without R buttons.</string>
     <string name="macro_button">Button %1$d</string>
-    <string name="mark_line">Mark line</string>
     <string name="no_action">Nothing</string>
     <string name="reset_macro">Back to the default values</string>
     <string name="less">Less</string>
@@ -31,10 +30,37 @@
     <string name="minus">−</string>
     <string name="plus">+</string>
 
+    <!-- Lines and towers -->
+    <string name="lines">Lines</string>
+    <string name="lines_and_towers">Lines and towers</string>
+    <string name="share">Manage from a computer</string>
+    <string name="share_explanation">Opens a web page to upload and delete KML and KMZ files. It closes when you leave this screen.</string>
+    <string name="share_how">Open this address on a computer in the same network, and type the code.</string>
+    <string name="share_code">Code: %1$s</string>
+    <string name="share_no_network">Connect the controller to a Wi-Fi network first.</string>
+    <string name="share_failed">The web page could not start. Try again.</string>
+    <string name="share_idle">The web page closed after 10 minutes without use.</string>
+    <string name="share_not_flying">Not available while the drone is flying.</string>
+    <string name="show_lines">Show lines</string>
+    <string name="show_towers">Show towers</string>
+    <string name="no_files">No files yet. Turn on “Manage from a computer” to upload some.</string>
+    <string name="towers">Towers</string>
+    <string name="file_details">Lines: %1$d · Towers: %2$d</string>
+    <string name="line_selected">Selected</string>
+    <string name="metres">%1$d m</string>
+    <string name="kilometres">%1$.1f km</string>
+    <string name="with_heights">with heights</string>
+    <string name="no_heights">no heights</string>
+    <string name="show_item">Show %1$s</string>
+    <string name="delete">Delete</string>
+    <string name="delete_item">Delete %1$s</string>
+    <string name="delete_question">Delete “%1$s” from the controller?</string>
+    <string name="cancel">Cancel</string>
+
     <!-- Hidden settings -->
     <string name="hidden_settings">Hidden settings</string>
     <string name="demo_mode">Demo mode</string>
-    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It ends by itself when a real drone connects.</string>
+    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It starts next to the selected line, or to a made-up one, and ends by itself when a real drone connects.</string>
     <string name="demo_not_available">Not available while a real drone is connected.</string>
     <string name="controller_model">Controller: %1$s, %2$s</string>
     <string name="side_buttons_yes">with L and R buttons</string>
@@ -52,15 +78,16 @@
     <string name="view_video">Video</string>
     <string name="swap_map">Swap map and video</string>
     <string name="centre_map">Centre on drone</string>
+    <string name="go_to_line">Go to line</string>
+    <string name="selected">Selected: %1$s</string>
+    <string name="nothing_selected">No line selected</string>
+    <string name="stop_macro_first">Stop the macro first</string>
     <string name="laser_on">Laser: on</string>
     <string name="laser_off">Laser: off</string>
     <string name="laser_failed">The laser does not answer. This camera may not have one.</string>
     <string name="laser_distance">%1$.1f m</string>
     <string name="laser_no_distance">No laser distance</string>
     <string name="macro_plan">%1$s: %2$s</string>
-    <string name="mark_line_count">Mark line (%1$d)</string>
-    <string name="point_marked">%1$s. Hold the button to clear the line.</string>
-    <string name="line_cleared">Line cleared</string>
     <string name="button_unused">This button does nothing. Choose a macro for it in Macros.</string>
     <string name="macro_stop">Stop</string>
     <string name="macro_finished">%1$s finished</string>

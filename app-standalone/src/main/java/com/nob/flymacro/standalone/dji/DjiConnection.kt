@@ -89,6 +89,9 @@ object DjiConnection {
         listen(FlightControllerKey.KeyConnection) { connected ->
             _status.update { it.copy(droneConnected = connected == true) }
         }
+        listen(FlightControllerKey.KeyIsFlying) { flying ->
+            _status.update { it.copy(flying = flying == true) }
+        }
         listen(ProductKey.KeyProductType) { type ->
             val model = type?.takeIf { it != ProductType.UNRECOGNIZED }?.name
             _status.update { it.copy(droneModel = model) }

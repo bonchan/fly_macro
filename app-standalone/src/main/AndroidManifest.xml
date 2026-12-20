@@ -43,6 +43,10 @@
             android:name=".macros.MacrosActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".lines.LinesActivity"
+            android:exported="false" />
+
         <!-- DJI's widgets only fit a landscape screen, and rebuilding them restarts the video. -->
         <activity
             android:name=".flight.FlightActivity"

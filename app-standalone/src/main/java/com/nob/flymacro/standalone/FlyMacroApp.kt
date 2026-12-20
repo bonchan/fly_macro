@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
+import com.nob.flymacro.standalone.lines.LineStore
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 
 class FlyMacroApp : Application() {
@@ -21,5 +22,6 @@ class FlyMacroApp : Application() {
         RxJavaPlugins.setErrorHandler { Log.w("FlyMacroApp", "Error nobody handled", it) }
         DjiConnection.start(this)
         DemoMode.start()
+        LineStore.start(this)
     }
 }

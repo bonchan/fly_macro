@@ -36,7 +36,6 @@ class MacroPreferences(context: Context) {
         val DEFAULT_ACTIONS = mapOf(
             SideButton.R1 to ButtonAction.Fly(CrossLine),
             SideButton.R2 to ButtonAction.Fly(FollowLine),
-            SideButton.R3 to ButtonAction.MarkLine,
         )
     }
 }

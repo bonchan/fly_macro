@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyMacro: lines and towers</title>
+<style>
+  :root { color-scheme: light dark; --soft: rgba(128, 128, 128, .22); --accent: #1565c0; --bad: #c62828; }
+  @media (prefers-color-scheme: dark) { :root { --accent: #7ab8ff; --bad: #ff8a80; } }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  button, input { font: inherit; }
+  button { padding: 5px 14px; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #code { width: 7em; padding: 5px 10px; letter-spacing: .2em; }
+  #drop { display: block; padding: 28px 16px; border: 2px dashed var(--accent); border-radius: 12px; text-align: center; cursor: pointer; }
+  #drop.over { background: var(--soft); }
+  #choose { position: absolute; opacity: 0; pointer-events: none; }
+  #message { min-height: 1.5em; margin: 12px 0; white-space: pre-line; }
+  .bad { color: var(--bad); }
+  #types { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+  #filter { flex: 1 1 12em; min-width: 0; padding: 5px 10px; }
+  .file { border: 1px solid var(--soft); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .top b { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+  .row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; }
+  .row span { min-width: 0; overflow-wrap: anywhere; }
+  small { opacity: .75; }
+  summary { cursor: pointer; padding: 6px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Lines and towers</h1>
+
+<form id="login" hidden>
+  <p><label for="code">Type the code that the controller shows:</label></p>
+  <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" required>
+  <button>Open</button>
+</form>
+
+<label id="drop" hidden>Drop KML or KMZ files here, or <u>choose them</u>
+  <input id="choose" type="file" accept=".kml,.kmz" multiple>
+</label>
+<p id="message" role="status"></p>
+<div id="content" hidden>
+  <div id="types">
+    <label><input type="checkbox" id="lines"> Show lines</label>
+    <label><input type="checkbox" id="towers"> Show towers</label>
+    <input id="filter" type="search" placeholder="Find a line" aria-label="Find a line">
+  </div>
+  <div id="files"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX = 50 * 1024 * 1024;
+const unfolded = new Set();
+let map = null;
+
+/** Names come from the files, so they only ever go in as text. */
+function make(tag, text, props) {
+  const element = Object.assign(document.createElement(tag), props);
+  if (text != null) element.textContent = text;
+  return element;
+}
+
+function say(text, bad) {
+  $('message').textContent = text;
+  $('message').className = bad ? 'bad' : '';
+}
+
+/** Returns the answer, or null after telling what went wrong. */
+async function ask(method, path, body) {
+  let answer;
+  try {
+    answer = await fetch(path, { method, body });
+  } catch (e) {
+    say('The controller does not answer. Open “Lines” on it and turn sharing on again.', true);
+    return null;
+  }
+  if (answer.status === 401) {
+    enter(false);
+    return null;
+  }
+  return answer;
+}
+
+function enter(inside) {
+  $('login').hidden = inside;
+  $('drop').hidden = $('content').hidden = !inside;
+  if (!inside) $('code').focus();
+}
+
+async function load() {
+  const answer = await ask('GET', '/api/map');
+  if (!answer || !answer.ok) return;
+  map = await answer.json();
+  enter(true);
+  draw();
+}
+
+const length = m => m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km';
+
+async function setShown(what, id, on) {
+  if (await ask('PUT', '/api/shown?what=' + what + '&id=' + encodeURIComponent(id) + '&on=' + on)) await load();
+}
+
+function box(name, small, shown, id) {
+  const row = make('label', null, { className: 'row' });
+  const input = make('input', null, { type: 'checkbox', checked: shown });
+  input.onchange = () => setShown('item', id, input.checked);
+  const text = make('span', name + ' ');
+  text.append(make('small', small));
+  row.append(input, text);
+  return row;
+}
+
+function draw() {
+  $('lines').checked = map.showLines;
+  $('towers').checked = map.showTowers;
+  const filter = $('filter').value.trim().toLowerCase();
+  $('files').replaceChildren(...map.files.map(file => drawFile(file, filter)));
+  if (!map.files.length) $('files').append(make('p', 'No files yet.'));
+}
+
+function drawFile(file, filter) {
+  const card = make('section', null, { className: 'file' });
+  const top = make('div', null, { className: 'top' });
+  const all = make('input', null, { type: 'checkbox', checked: file.shown });
+  all.setAttribute('aria-label', 'Show everything in ' + file.name);
+  all.onchange = () => setShown('file', file.name, all.checked);
+  top.append(all, make('b', file.name));
+  if (file.canDelete) {
+    const path = '/api/files/' + encodeURIComponent(file.name);
+    const remove = make('button', 'Delete', { type: 'button' });
+    remove.onclick = async () => {
+      if (!confirm('Delete “' + file.name + '” from the controller?')) return;
+      const answer = await ask('DELETE', path);
+      if (answer && answer.ok) say('Deleted ' + file.name);
+      if (answer) await load();
+    };
+    top.append(make('a', 'Download', { href: path }), remove);
+  }
+  card.append(top);
+  if (file.problem) card.append(make('p', file.problem, { className: 'bad' }));
+  if (file.towers.count) card.append(box('Towers', '(' + file.towers.count + ')', file.towers.shown, file.towers.id));
+  if (!file.lines.length) return card;
+
+  const lines = file.lines.filter(line => (line.name + ' ' + (line.folder || '')).toLowerCase().includes(filter));
+  const details = make('details', null, { open: filter ? lines.length > 0 : unfolded.has(file.name) });
+  details.append(make('summary', 'Lines (' + (filter ? lines.length + ' of ' : '') + file.lines.length + ')'));
+  // There can be thousands, so only once they are looked at.
+  const fill = () => {
+    if (details.childElementCount > 1) return;
+    for (const line of lines) {
+      const about = [line.folder, length(line.lengthM), line.hasHeights ? 'with heights' : 'no heights', line.selected && 'selected'];
+      details.append(box(line.name, about.filter(Boolean).join(' · '), line.shown, line.id));
+    }
+  };
+  if (details.open) fill();
+  details.ontoggle = () => {
+    if (details.open) fill();
+    if (!filter) details.open ? unfolded.add(file.name) : unfolded.delete(file.name);
+  };
+  card.append(details);
+  return card;
+}
+
+async function upload(files) {
+  const results = [];
+  let failed = false;
+  for (const file of files) {
+    say([...results, 'Uploading ' + file.name + '…'].join('\n'));
+    let problem = null;
+    if (file.size > MAX) {
+      problem = 'It is too big';
+    } else {
+      const answer = await ask('PUT', '/api/files/' + encodeURIComponent(file.name), file);
+      if (!answer) return;
+      if (!answer.ok) problem = await answer.text();
+    }
+    failed = failed || problem !== null;
+    results.push(file.name + ': ' + (problem === null ? 'ready' : problem));
+  }
+  await load();
+  say(results.join('\n'), failed);
+}
+
+$('login').onsubmit = async event => {
+  event.preventDefault();
+  const answer = await ask('POST', '/api/login', $('code').value.trim());
+  if (!answer) return;
+  $('code').value = '';
+  if (answer.ok) {
+    say('');
+    await load();
+  } else {
+    say(await answer.text(), true);
+  }
+};
+$('choose').onchange = async () => {
+  await upload([...$('choose').files]);
+  $('choose').value = '';
+};
+$('drop').ondragover = event => { event.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = event => {
+  event.preventDefault();
+  $('drop').classList.remove('over');
+  upload([...event.dataTransfer.files]);
+};
+$('lines').onchange = () => setShown('lines', '', $('lines').checked);
+$('towers').onchange = () => setShown('towers', '', $('towers').checked);
+$('filter').oninput = draw;
+load();
+</script>
+</body>
+</html>

@@ -15,6 +15,8 @@ Each one has a `FlyMacro change` or `FlyMacro addition` comment in the code.
 | `core/widget/gpssignal/GPSSignalWidgetModel` | Two values go through `DJISDKModel` | It went around it, so demo mode could not answer |
 | `visualcamera/zoom/FocalZoomWidgetViewModel` | Zoom goes through `DJISDKModel` | Same |
 | `core/widget/systemstatus/SystemStatusWidgetModel` | Ignores the real status in demo mode | It would always say "disconnected" |
+| `core/widget/battery/BatteryInfoWidgetModel` | `reset()` no longer says "disconnected" | The battery page of the menu froze the app |
+| `core/ui/setting/ui/SettingMenuFragment` | The cross closes the drawer | It did nothing |
 | `mapkit/maplibre/map/MaplibreStyle` | OpenFreeMap instead of Mapbox styles | Mapbox needs an account and a token |
 | `mapkit/maplibre/provider/MaplibreProvider` | Starts the map without a token | Same |
 | `build.gradle` | Written for this project. Google play-services 17.0.0 instead of 16.0.x | 16.0.x needs Android's old support libraries |

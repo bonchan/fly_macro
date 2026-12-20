@@ -1,7 +1,7 @@
 package com.nob.flymacro.core.macro
 
 import com.nob.flymacro.core.drone.DroneState
-import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.core.lines.PowerLine
 
 /** The macros of the app. To add one, write its class and add it here: the manager and the buttons read this list. */
 object MacroCatalog {
@@ -27,9 +27,9 @@ interface MacroType {
 /**
  * Everything a macro can base its plan on.
  *
- * @property line points of the power line in order, marked with the laser. Later also from a KML.
+ * @property line the one the pilot selected on the map
  */
-data class Situation(val drone: DroneState, val line: List<GeoPoint> = emptyList())
+data class Situation(val drone: DroneState, val line: PowerLine? = null)
 
 sealed interface MacroPlan {
     /** [summary] tells the pilot what will happen, for example "64 m, 13 m above". Fly [macro] only once. */

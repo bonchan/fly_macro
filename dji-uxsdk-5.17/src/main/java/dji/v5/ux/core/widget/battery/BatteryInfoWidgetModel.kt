@@ -116,6 +116,9 @@ class BatteryInfoWidgetModel(
     fun setBatteryIndex(batteryIndex: Int) {
         if (this.batteryIndex != batteryIndex) {
             this.batteryIndex = batteryIndex
+            // FlyMacro change: moved here from reset(). The widget calls reset() when it hears "disconnected", so saying
+            // it there too made it reset for ever with a battery connected, and the app froze on the battery page.
+            batteryConnectionProcessor.onNext(false)
             reset()
             restart()
         }
@@ -126,7 +129,6 @@ class BatteryInfoWidgetModel(
         batteryTemperatureProcessor.onNext(0.0)
         batteryVoltageProcessor.onNext(0)
         batteryChargeRemainingProcessor.onNext(0)
-        batteryConnectionProcessor.onNext(false)
         batteryIsCommunicationExceptionProcessor.onNext(BatteryConnectionStateMsg())
         batteryNumberOfDischargesProcessor.onNext(0)
         batteryIndustryBatteryTypeProcessor.onNext(IndustryBatteryType.UNKNOWN)

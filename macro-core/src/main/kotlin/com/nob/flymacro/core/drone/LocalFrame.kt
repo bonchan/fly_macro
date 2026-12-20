@@ -49,5 +49,8 @@ internal class Leg(val from: LocalPoint, val to: LocalPoint) {
     fun rightM(point: LocalPoint) =
         (point.eastM - from.eastM) * northShare - (point.northM - from.northM) * eastShare
 
+    fun at(alongM: Double) =
+        LocalPoint(from.northM + northShare * alongM, from.eastM + eastShare * alongM, heightAt(alongM))
+
     fun heightAt(alongM: Double) = from.upM + slope * alongM.coerceIn(0.0, lengthM)
 }

@@ -17,7 +17,7 @@ class ButtonActionTest {
 
     @Test
     fun `ignores macros that no longer exist`() {
-        assertNull(ButtonAction.of("old-macro"))
+        assertNull(ButtonAction.of("mark-line"))
         assertNull(ButtonAction.of(null))
     }
 }

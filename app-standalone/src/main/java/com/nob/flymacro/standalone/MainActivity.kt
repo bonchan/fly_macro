@@ -21,6 +21,7 @@ import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.DjiStatus
 import com.nob.flymacro.standalone.dji.Registration
 import com.nob.flymacro.standalone.flight.FlightActivity
+import com.nob.flymacro.standalone.lines.LinesActivity
 import com.nob.flymacro.standalone.macros.MacrosActivity
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.fly).setOnClickListener { startActivity(Intent(this, FlightActivity::class.java)) }
         findViewById<View>(R.id.open_macros).setOnClickListener { startActivity(Intent(this, MacrosActivity::class.java)) }
+        findViewById<View>(R.id.open_lines).setOnClickListener { startActivity(Intent(this, LinesActivity::class.java)) }
 
         if (savedInstanceState == null && !hasPermissions()) {
             requestPermissions.launch(neededPermissions)

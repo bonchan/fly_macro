@@ -13,6 +13,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
+import com.nob.flymacro.standalone.lines.LineStore
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -34,7 +35,7 @@ class HiddenSettingsActivity : AppCompatActivity() {
 
         val demoSwitch = findViewById<MaterialSwitch>(R.id.demo_switch)
         demoSwitch.setOnClickListener {
-            if (demoSwitch.isChecked) demoSwitch.isChecked = DemoMode.enter() else DemoMode.exit()
+            if (demoSwitch.isChecked) demoSwitch.isChecked = DemoMode.enter(LineStore.map.selected) else DemoMode.exit()
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

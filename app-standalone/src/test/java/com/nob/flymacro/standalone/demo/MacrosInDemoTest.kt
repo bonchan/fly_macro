@@ -11,23 +11,22 @@ import com.nob.flymacro.core.macro.MacroPlan
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
-import com.nob.flymacro.core.macro.MarkedLine
 import com.nob.flymacro.core.macro.Situation
 import kotlin.math.atan2
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Flies the macros at the demo's power line, using what the demo's laser measures. */
 class MacrosInDemoTest {
     private val limits = DroneLimits(maxHorizontalMps = 12.0, maxVerticalMps = 4.0, maxYawRateDegPerSec = 60.0)
     private val drone = SimulatedDrone(homeLatitude = -38.95, homeLongitude = -68.06, limits = limits)
-    private val line = MarkedLine()
+    private val landscape = DemoLandscape.madeUp(-38.95, -68.06)
+    private val line = landscape.madeUpFile!!.lines.single()
 
     private fun look(): DroneState = drone.state.run {
         val eye = Point(drone.northM, drone.eastM, drone.heightM)
-        val laserM = DemoLandscape.laserDistance(eye, headingDeg + camera.yawDeg, camera.pitchDeg)
+        val laserM = landscape.laserDistance(eye, headingDeg + camera.yawDeg, camera.pitchDeg)
         copy(camera = camera.copy(laserM = laserM))
     }
 
@@ -47,7 +46,7 @@ class MacrosInDemoTest {
     private fun run(type: MacroType) {
         var status: MacroStatus = MacroStatus.Idle
         val runner = MacroRunner(limits) { status = it }
-        runner.start((type.plan(Situation(look(), line.points)) as MacroPlan.Ready).macro)
+        runner.start((type.plan(Situation(look(), line)) as MacroPlan.Ready).macro)
         while (true) {
             val move = runner.next(look(), Sticks()) ?: break
             drone.step(move.command, 50)
@@ -81,18 +80,14 @@ class MacrosInDemoTest {
     }
 
     @Test
-    fun `following goes from tower to tower at the same distance`() {
+    fun `following passes the towers at the same distance`() {
         hoverByTheTower()
-        for (eastM in listOf(0.0, 120.0)) {
-            aimAt(Point(northM = 60.0, eastM, upM = 32.0))
-            assertNull(line.mark(look()))
-        }
         val before = look()
         val toLineM = 60.0 - drone.northM
 
         run(FollowLine)
 
-        assertEquals("next to the second tower", 120.0, drone.eastM, 3.0)
+        assertEquals("the nose leans east, to the last tower", 480.0, drone.eastM, 1.0)
         assertEquals(toLineM, 60.0 - drone.northM, 1.5)
         assertEquals(before.heightM, drone.heightM, 1.5)
         assertEquals(before.headingDeg, drone.headingDeg, 2.0)

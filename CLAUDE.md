@@ -29,8 +29,10 @@ Package `com.nob.flymacro.core`:
 - `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
 - `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
 - `macro/CrossLine`: crosses a line and turns 180 degrees. Works out the distance from the laser and the camera's tilt.
-- `macro/FollowLine`: flies along a line, as far from it as the drone is at the start. The line is a list of points, now
-  from `macro/MarkedLine` (marked with the laser), later also from a KML.
+- `macro/FollowLine`: flies along the line the pilot selected, as far to its side as the drone is at the start. It goes
+  where the nose leans, and stops at the longest flight or at a corner that is too sharp.
+- `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, `LineMap`
+  knows what is hidden and selected, and `LineServer` with `page.html` (in `resources`) is the web page to manage them.
 
 To add a macro: write its class with a companion that is its `MacroType`, like `CrossLine`, and add it to `MacroCatalog`.
 The manager, the buttons and the saved settings pick it up from there. Never change the id of a macro or a setting.
@@ -50,10 +52,13 @@ Package `com.nob.flymacro.standalone`:
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
   (`MacroPreferences`).
 - `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
-  the camera's laser, `flight/LineOnMap` draws the marked line. Macros only fly in demo mode for now.
+  the camera's laser. Macros only fly in demo mode for now.
+- `lines/`: `LineStore` keeps the lines and what the pilot chose. `LinesActivity` shows and hides them, and runs the web
+  page, which stops when the pilot leaves that screen, after 10 minutes without use, or if the drone flies.
+- `flight/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoLandscape` is the power line
-  that the demo video draws and the demo laser measures. The left dial tilts the camera and the right dial turns it.
+  that the demo video draws and the demo laser measures: the selected line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
 - Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
@@ -127,14 +132,18 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, and two macros in demo mode:
-cross and turn 180, and follow a line. Not flown or tried with a real drone yet, the laser included. No stick control of
+buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files
+with a web page to manage them, and two macros in demo mode: cross and turn 180, and follow a line. Not flown or tried with a real drone yet, the laser included. No stick control of
 a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
-Later, asked for by the user: follow a line from a KML or KMZ. To manage the files, the controller serves a small web page
-on the local network, opened from another computer. It needs a code to get in, and must be off while flying.
+About the KML files:
+- Only heights with `altitudeMode` absolute count. They are above sea level, so `FollowLine` only compares them with each
+  other. Without them the drone stays level, whatever the ground does.
+- The app does not know how high the drone is above the wires, so `FollowLine` asks for distance to the side.
+- It does not check whether other lines cross the route.
+- The web page has no encryption: the code keeps people out, but whoever controls the network can read what is sent.
 
 Known limits of the flight screen:
 - The map needs internet, except for places already seen. It has no satellite images yet.
@@ -144,7 +153,7 @@ Test before any real flight: what the drone does if the link drops or the app cr
 whether moving the sticks or pressing pause really gives control back on the M300.
 
 Still to ask the user: camera, RTK or not, how close over the wires `CrossLine` may pass (now 5 m), and whether the KML
-has real wire heights.
+files have real wire heights.
 
 ## Credits
 Built by nob with help from Claude (Anthropic).

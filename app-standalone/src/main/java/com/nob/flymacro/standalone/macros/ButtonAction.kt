@@ -16,19 +16,13 @@ sealed interface ButtonAction {
         override fun label(context: Context) = type.name
     }
 
-    /** Adds what the laser hits to the line that macros can follow. */
-    data object MarkLine : ButtonAction {
-        override val id = "mark-line"
-        override fun label(context: Context) = context.getString(R.string.mark_line)
-    }
-
     data object None : ButtonAction {
         override val id = "none"
         override fun label(context: Context) = context.getString(R.string.no_action)
     }
 
     companion object {
-        val all: List<ButtonAction> = MacroCatalog.all.map(::Fly) + MarkLine + None
+        val all: List<ButtonAction> = MacroCatalog.all.map(::Fly) + None
 
         fun of(id: String?): ButtonAction? = all.find { it.id == id }
     }

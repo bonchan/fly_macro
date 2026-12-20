@@ -5,6 +5,7 @@ data class DjiStatus(
     val registration: Registration = Registration.Starting,
     val controllerConnected: Boolean = false,
     val droneConnected: Boolean = false,
+    val flying: Boolean = false,
     val droneModel: String? = null,
 )
 

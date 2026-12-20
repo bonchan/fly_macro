@@ -5,11 +5,13 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
@@ -95,6 +97,16 @@ public class SettingMenuFragment extends Fragment implements FragmentManager.OnB
         } else {
             updateTitle();
         }
+
+        // FlyMacro addition: DJI's cross did nothing. It closes the drawer that holds the menu.
+        view.findViewById(R.id.setting_menu_header_close).setOnClickListener(v -> {
+            for (ViewParent parent = v.getParent(); parent != null; parent = parent.getParent()) {
+                if (parent instanceof DrawerLayout) {
+                    ((DrawerLayout) parent).closeDrawers();
+                    return;
+                }
+            }
+        });
 
         mBackBtn.setOnClickListener(v -> {
             if (fragmentManager.getBackStackEntryCount() > 1) {
