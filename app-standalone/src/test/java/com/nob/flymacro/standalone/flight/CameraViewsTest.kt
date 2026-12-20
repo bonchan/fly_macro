@@ -24,6 +24,14 @@ class CameraViewsTest {
     }
 
     @Test
+    fun `side by side only shows the cameras that are there`() {
+        val both = VideoSources(main = MAIN, small = RIGHT)
+        assertEquals(both, both.among(listOf(MAIN, RIGHT, FPV)))
+        assertEquals(VideoSources(main = null, small = RIGHT), both.among(listOf(RIGHT, FPV)))
+        assertEquals(VideoSources(main = null, small = null), both.among(listOf(FPV)))
+    }
+
+    @Test
     fun `a camera with one lens offers nothing`() {
         assertEquals(none, otherViews(CameraView(MAIN), emptyList(), listOf(MAIN, FPV)))
         assertEquals(none, otherViews(wide, listOf(WIDE), listOf(MAIN, FPV)))

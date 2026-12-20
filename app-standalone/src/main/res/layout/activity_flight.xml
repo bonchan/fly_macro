@@ -14,7 +14,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- FlightActivity swaps the sizes and places of the main video and the map. -->
+        <!-- FlightActivity swaps the sizes and places of the main video and the map, and can put both videos side by side. -->
         <FrameLayout
             android:id="@+id/stage"
             android:layout_width="0dp"
@@ -126,7 +126,7 @@
             android:layout_width="108dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/flight_margin"
-            android:layout_marginTop="97dp"
+            android:layout_marginTop="@dimen/view_buttons_top"
             android:orientation="vertical"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
@@ -195,13 +195,14 @@
             tools:text="28.3 m\nCross + 180: 52 m, 11 m above"
             tools:visibility="visible" />
 
-        <!-- Filled by the type of flight. Next to the small video, and below the camera's settings. -->
+        <!-- Filled by the type of flight. Next to the small video, and below the camera's settings. With two videos side by
+             side, FlightActivity puts it below them. -->
         <FrameLayout
             android:id="@+id/type_panel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="160dp"
-            android:layout_marginTop="46dp"
+            android:layout_marginStart="@dimen/type_panel_start"
+            android:layout_marginTop="@dimen/type_panel_top"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
 

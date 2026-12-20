@@ -35,6 +35,15 @@ class ButtonActionTest {
     }
 
     @Test
+    fun `the buttons of the odometer do nothing, because it has no macros`() {
+        for (button in listOf(SideButton.R1, SideButton.R2, SideButton.R3)) {
+            assertEquals(ButtonAction.None, ButtonAction.defaultOf(FlightType.ODOMETER, button))
+            assertEquals("button.odometer.${button.name}", MacroPreferences.nameOf(FlightType.ODOMETER, button))
+        }
+        assertEquals(listOf(ButtonAction.None), ButtonAction.allOf(FlightType.ODOMETER))
+    }
+
+    @Test
     fun `ignores macros that no longer exist`() {
         assertNull(ButtonAction.of(FlightType.POWER_LINES, "mark-line"))
         assertNull(ButtonAction.of(FlightType.POWER_LINES, null))

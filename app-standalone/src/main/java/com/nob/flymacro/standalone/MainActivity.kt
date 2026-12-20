@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nob.flymacro.core.macro.FlightType
+import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.DjiStatus
@@ -85,7 +86,8 @@ class MainActivity : AppCompatActivity() {
         flyButton.setOnClickListener { fly(type) }
         flyButtons += flyButton
 
-        for ((name, screen) in mapOf(R.string.macros to MacrosActivity::class.java) + type.setup.screens) {
+        val macros = if (MacroCatalog.of(type).isEmpty()) emptyMap() else mapOf(R.string.macros to MacrosActivity::class.java)
+        for ((name, screen) in macros + type.setup.screens) {
             val button = layoutInflater.inflate(R.layout.button_screen, row, false) as Button
             button.setText(name)
             button.setOnClickListener {

@@ -11,13 +11,19 @@ import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.Situation
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoScene
+import com.nob.flymacro.standalone.flight.Camera
+import com.nob.flymacro.standalone.flight.VideoSources
 import com.nob.flymacro.standalone.lines.PowerLines
+import com.nob.flymacro.standalone.odometer.Odometer
 import dji.v5.ux.map.MapWidget
 
 /** What a type of flight adds to the app. The first screen, the flight screen and demo mode are the same for all. */
 interface FlightSetup {
     /** Its own screens, which the first screen also opens: their names and classes. */
     val screens: Map<Int, Class<out Activity>> get() = emptyMap()
+
+    /** The left and the right camera, for flights that use both at once. Null to show one large, as the pilot chooses. */
+    val sideBySide: VideoSources? get() = null
 
     /** What demo mode shows around the drone. */
     fun demoScene(): DemoScene
@@ -29,6 +35,7 @@ interface FlightSetup {
 val FlightType.setup: FlightSetup
     get() = when (this) {
         FlightType.POWER_LINES -> PowerLines
+        FlightType.ODOMETER -> Odometer
     }
 
 /** What the flight screen lends to the type of flight. */
@@ -42,8 +49,17 @@ interface FlightScreen {
     /** A row of buttons, only visible with the large map. */
     val mapButtons: ViewGroup
 
-    /** An empty place next to the small video. */
+    /** An empty place next to the small video, or below two side by side. */
     val panel: ViewGroup
+
+    /** Whether the map is large and the videos are small. */
+    val isMapLarge: Boolean
+
+    /** The video of one of two cameras side by side, to put something over it. */
+    fun videoOf(camera: Camera): ViewGroup
+
+    /** Of two cameras side by side, the one that the buttons and DJI's widgets control from now on. At first the left one. */
+    fun control(camera: Camera)
     val isMacroRunning: Boolean
 
     /** Tells the pilot something, in place of the last message. */

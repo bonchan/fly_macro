@@ -4,15 +4,14 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.view.View
 import com.nob.flymacro.standalone.flight.VIDEO_SHAPE
 import dji.sdk.keyvalue.value.camera.CameraVideoStreamSourceType
 import dji.sdk.keyvalue.value.common.ComponentIndexType
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.tan
 
 /** Draws what the demo drone "sees" of its [DemoScene]. */
@@ -34,8 +33,9 @@ class DemoVideoView(
     )
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val outline = Path()
     private var view = DemoCamera()
-    private var focal = 1.0
+    private var perspective = Perspective(Point(0.0, 0.0, 0.0), 0.0, 0.0, focal = 1.0, width = 1.0, height = 1.0)
 
     /** The picture, which can leave black bars at the sides, like DJI's video. */
     private var pictureWidth = 0.0
@@ -44,12 +44,17 @@ class DemoVideoView(
 
     override fun onDraw(canvas: Canvas) {
         val fpv = shownCamera() == ComponentIndexType.FPV
-        view = drone.camera.let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0, shape = VIDEO_SHAPE) else it }
+        view = drone.cameraAt(shownCamera())
+            .let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0, shape = VIDEO_SHAPE) else it }
         pictureWidth = min(width.toDouble(), height * view.shape)
         pictureHeight = pictureWidth / view.shape
         val isThermal = !fpv && view.lens == CameraVideoStreamSourceType.INFRARED_CAMERA
         val colours = if (isThermal) thermal else daylight
-        focal = pictureWidth / 2 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
+        val focal = pictureWidth / 2 / tan(Math.toRadians(if (isThermal) 20.0 else 40.0)) * max(1.0, view.zoom)
+        perspective = Perspective(
+            Point(view.northM, view.eastM, view.heightM), view.headingDeg + view.yawDeg, view.pitchDeg,
+            focal, pictureWidth, pictureHeight,
+        )
         line = (pictureWidth / 600).toFloat()
 
         canvas.drawColor(Color.BLACK)
@@ -62,6 +67,7 @@ class DemoVideoView(
         canvas.drawRect(0f, top, pictureWidth.toFloat(), pictureHeight.toFloat(), paint)
 
         drawGround(canvas, colours)
+        drawFaces(canvas, colours.takeIf { isThermal })
         drawBeams(canvas, colours)
         postInvalidateDelayed(FRAME_MS)
     }
@@ -81,6 +87,19 @@ class DemoVideoView(
         segment(canvas, 0.0, -2.0, 0.0, 0.0, 2.0, 0.0, 3f)
     }
 
+    /** [only] replaces their own colours. */
+    private fun drawFaces(canvas: Canvas, only: Colours?) {
+        for (face in drone.scene.faces.farthestFirst(Point(view.northM, view.eastM, view.heightM))) {
+            val spots = perspective.outline(face)
+            if (spots.isEmpty()) continue
+            outline.rewind()
+            spots.forEachIndexed { i, spot -> if (i == 0) outline.moveTo(spot.x, spot.y) else outline.lineTo(spot.x, spot.y) }
+            outline.close()
+            paint.color = if (only == null) face.colour else if (face.isOnGround) only.grid else only.line
+            canvas.drawPath(outline, paint)
+        }
+    }
+
     private fun drawBeams(canvas: Canvas, colours: Colours) {
         paint.color = colours.line
         for ((from, to, isWire) in drone.scene.beams) {
@@ -94,42 +113,13 @@ class DemoVideoView(
         north2: Double, east2: Double, up2: Double,
         thickness: Float,
     ) {
-        var a = toCamera(north1, east1, up1)
-        var b = toCamera(north2, east2, up2)
-        if (a[0] < NEAR_M && b[0] < NEAR_M) return
-        if (a[0] < NEAR_M) a = cut(a, b)
-        if (b[0] < NEAR_M) b = cut(b, a)
+        val (a, b) = perspective.line(Point(north1, east1, up1), Point(north2, east2, up2)) ?: return
         paint.strokeWidth = thickness * line
-        canvas.drawLine(screenX(a), screenY(a), screenX(b), screenY(b), paint)
+        canvas.drawLine(a.x, a.y, b.x, b.y, paint)
     }
-
-    /** Distance ahead, to the right and up, as the camera sees the point. */
-    private fun toCamera(north: Double, east: Double, up: Double): DoubleArray {
-        val heading = Math.toRadians(view.headingDeg + view.yawDeg)
-        val pitch = Math.toRadians(view.pitchDeg)
-        val dNorth = north - view.northM
-        val dEast = east - view.eastM
-        val dUp = up - view.heightM
-        val ahead = dNorth * cos(heading) + dEast * sin(heading)
-        return doubleArrayOf(
-            ahead * cos(pitch) + dUp * sin(pitch),
-            dEast * cos(heading) - dNorth * sin(heading),
-            dUp * cos(pitch) - ahead * sin(pitch),
-        )
-    }
-
-    /** Moves [behind] along the segment to just in front of the camera. */
-    private fun cut(behind: DoubleArray, ahead: DoubleArray): DoubleArray {
-        val share = (NEAR_M - behind[0]) / (ahead[0] - behind[0])
-        return DoubleArray(3) { behind[it] + (ahead[it] - behind[it]) * share }
-    }
-
-    private fun screenX(point: DoubleArray) = (pictureWidth / 2 + focal * point[1] / point[0]).toFloat()
-    private fun screenY(point: DoubleArray) = (pictureHeight / 2 - focal * point[2] / point[0]).toFloat()
 
     private companion object {
         const val FRAME_MS = 40L
-        const val NEAR_M = 0.3
         const val GRID_M = 10.0
         const val GRID_LINES = 30
     }

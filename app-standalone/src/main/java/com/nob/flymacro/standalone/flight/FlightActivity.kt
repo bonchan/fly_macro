@@ -26,6 +26,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -90,7 +91,8 @@ import kotlinx.coroutines.launch
  * The flight screen: video, map and DJI's widgets. Based on DefaultLayoutActivity in DJI's sample, with our own
  * camera buttons, a map that swaps places with the video, the controller's side buttons, macros and demo mode.
  *
- * It is the same for every type of flight. What each one adds is in its [FlightPart].
+ * It is the same for every type of flight. What each one adds is in its [FlightPart]. Those with two cameras have both
+ * videos side by side: then the main video is the left one and the small video the right one, while the map is small.
  */
 class FlightActivity : AppCompatActivity() {
 
@@ -98,6 +100,7 @@ class FlightActivity : AppCompatActivity() {
     private var demo: DemoDrone? = null
 
     private val drawer by lazy { findViewById<DrawerLayout>(R.id.flight_root) }
+    private val stage by lazy { findViewById<View>(R.id.stage) }
     private val topBar by lazy { findViewById<TopBarPanelWidget>(R.id.panel_top_bar) }
     private val mainVideo by lazy { findViewById<FPVWidget>(R.id.widget_primary_fpv) }
     private val smallVideo by lazy { findViewById<FPVWidget>(R.id.widget_secondary_fpv) }
@@ -114,19 +117,23 @@ class FlightActivity : AppCompatActivity() {
     private val warnings by lazy { findViewById<SystemStatusListPanelWidget>(R.id.widget_panel_system_status_list) }
     private val simulator by lazy { findViewById<SimulatorControlWidget>(R.id.widget_simulator_control) }
 
-    /** Widgets that control the camera in the main video. */
+    private val cameraControls by lazy { findViewById<CameraControlsWidget>(R.id.widget_camera_controls) }
+
+    /** DJI's widgets for one camera. */
     private val cameraWidgets by lazy {
         listOf<View>(
             findViewById<CameraVisiblePanelWidget>(R.id.panel_visual_camera),
             findViewById<AutoExposureLockWidget>(R.id.widget_auto_exposure_lock),
             findViewById<FocusModeWidget>(R.id.widget_focus_mode),
             findViewById<FocusExposureSwitchWidget>(R.id.widget_focus_exposure_switch),
-            findViewById<CameraControlsWidget>(R.id.widget_camera_controls),
+            cameraControls,
             findViewById<FocalZoomWidget>(R.id.widget_focal_zoom),
         )
     }
 
-    private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
+    /** The left and the right camera, or null with one large video. */
+    private val sideBySide by lazy { flightType.setup.sideBySide }
+    private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, sideBySide, ::refresh) }
     private val flightInUse by lazy { FlightInUse.of(this) }
     private val part: FlightPart by lazy { flightType.setup.addTo(lent) }
     private val macros by lazy { MacroPanel(this, flightType, part, demo, hasSideButtons) }
@@ -136,7 +143,7 @@ class FlightActivity : AppCompatActivity() {
     }
     private lateinit var photos: PhotoWatcher
     private var thumbButton: ThumbButton? = null
-    private var lens = CameraLensType.UNKNOWN
+    private val shownLenses = HashMap<FPVWidget, CameraLensType>()
     private var mapIsLarge = false
     private var mapFollowsDrone = true
     private var resumed = CompositeDisposable()
@@ -153,6 +160,9 @@ class FlightActivity : AppCompatActivity() {
         override val isMacroRunning get() = macros.isRunning
         override fun show(message: String) = macros.show(message)
         override fun stopFollowingDrone() = followDrone(false)
+        override val isMapLarge get() = mapIsLarge
+        override fun videoOf(camera: Camera) = if (camera == sideBySide?.small) smallVideo else mainVideo
+        override fun control(camera: Camera) = cameras.control(camera)
     }
 
     private val cameraListener = object : ICameraStreamManager.AvailableCameraUpdatedListener {
@@ -246,16 +256,9 @@ class FlightActivity : AppCompatActivity() {
     private fun setUpVideo() {
         // Keeps the small video in front of the large one.
         smallVideo.setSurfaceViewZOrderMediaOverlay(true)
-        smallVideo.setOnClickListener { cameras.swap() }
-        mainVideo.setOnFPVStreamSourceListener(object : FPVStreamSourceListener {
-            override fun onStreamSourceUpdated(devicePosition: ComponentIndexType, lensType: CameraLensType) {
-                runOnUiThread {
-                    if (isDestroyed || lens == lensType) return@runOnUiThread
-                    lens = lensType
-                    refresh()
-                }
-            }
-        })
+        smallVideo.setOnClickListener { if (sideBySide == null) cameras.swap() else swapMap() }
+        listenToLens(mainVideo)
+        if (sideBySide != null) listenToLens(smallVideo)
 
         val demo = demo
         if (demo == null) {
@@ -266,10 +269,20 @@ class FlightActivity : AppCompatActivity() {
                 val scene = DemoVideoView(this, demo) { video.widgetModel.getCameraIndex() }
                 video.addView(scene, 1, ConstraintLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
-            cameras.onCamerasAvailable(DemoDrone.CAMERAS)
+            cameras.onCamerasAvailable(demo.cameras)
         }
         DJINetworkManager.getInstance().addNetworkStatusListener(networkListener)
     }
+
+    private fun listenToLens(video: FPVWidget) = video.setOnFPVStreamSourceListener(object : FPVStreamSourceListener {
+        override fun onStreamSourceUpdated(devicePosition: ComponentIndexType, lensType: CameraLensType) {
+            runOnUiThread {
+                if (isDestroyed || shownLenses[video] == lensType) return@runOnUiThread
+                shownLenses[video] = lensType
+                refresh()
+            }
+        }
+    })
 
     private fun setUpMap() {
         map.initMapLibreMap(applicationContext) { it.uiSettings?.setZoomControlsEnabled(false) }
@@ -277,6 +290,11 @@ class FlightActivity : AppCompatActivity() {
         mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
         centreMap.setOnClickListener { followDrone(true) }
         findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
+        if (sideBySide != null) {
+            stage.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft) stage.post(::placeSideBySide)
+            }
+        }
     }
 
     private fun setUpPanels() {
@@ -308,6 +326,7 @@ class FlightActivity : AppCompatActivity() {
         mapIsLarge = !mapIsLarge
         placeMapAndVideo()
         refresh()
+        part.refresh()
     }
 
     private fun placeMapAndVideo() {
@@ -323,8 +342,43 @@ class FlightActivity : AppCompatActivity() {
         mainVideo.layoutParams = if (mapIsLarge) small else large
         (if (mapIsLarge) mainVideo else mapHolder).bringToFront()
         smallVideo.bringToFront()
+        if (sideBySide != null) placeSideBySide()
         findViewById<View>(R.id.map_buttons).isVisible = mapIsLarge
         followDrone(true)
+    }
+
+    /**
+     * Two videos as large as they fit beside the buttons, with the panel of the type of flight below them. With the large
+     * map, the right one and the panel go where the other types of flight have them.
+     */
+    private fun placeSideBySide() {
+        val gap = resources.getDimensionPixelSize(R.dimen.side_by_side_gap)
+        val start = resources.getDimensionPixelSize(R.dimen.side_by_side_start)
+        val top = resources.getDimensionPixelSize(R.dimen.type_panel_top)
+        val width = (stage.width - start - 2 * gap) / 2
+        val height = (width / VIDEO_SHAPE).toInt()
+        // Nothing has a size until the screen is measured, and then this runs again.
+        if (width <= 0) return
+
+        if (mapIsLarge) {
+            val margin = resources.getDimensionPixelSize(R.dimen.flight_margin)
+            smallVideo.layoutParams = FrameLayout.LayoutParams(
+                resources.getDimensionPixelSize(R.dimen.small_window_width),
+                resources.getDimensionPixelSize(R.dimen.small_window_height),
+            ).apply { setMargins(margin, margin, margin, margin) }
+        } else {
+            listOf(mainVideo, smallVideo).forEachIndexed { i, video ->
+                video.layoutParams = FrameLayout.LayoutParams(width, height)
+                    .apply { setMargins(start + i * (width + gap), top, 0, 0) }
+            }
+        }
+        findViewById<View>(R.id.type_panel).updateLayoutParams<ConstraintLayout.LayoutParams> {
+            marginStart = if (mapIsLarge) resources.getDimensionPixelSize(R.dimen.type_panel_start) else start
+            topMargin = if (mapIsLarge) top else top + height + gap
+        }
+        viewButtons.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            topMargin = resources.getDimensionPixelSize(if (mapIsLarge) R.dimen.view_buttons_top else R.dimen.flight_margin)
+        }
     }
 
     private fun followDrone(follow: Boolean) {
@@ -335,27 +389,40 @@ class FlightActivity : AppCompatActivity() {
 
     //endregion
 
-    /** Shows what fits the camera in the main video. */
+    /** The video of the camera that the buttons control. */
+    private val controlledVideo: FPVWidget
+        get() = if (sideBySide != null && cameras.controlled == sideBySide?.small) smallVideo else mainVideo
+
+    /** Shows what fits the camera that the buttons control. */
     private fun refresh() {
-        val camera = cameras.sources.main
+        val camera = cameras.controlled
+        val lens = shownLenses[controlledVideo] ?: CameraLensType.UNKNOWN
         val showsPayload = camera != null && !camera.isForFlying
 
-        smallVideo.isVisible = cameras.sources.small != null
+        smallVideo.isVisible = cameras.sources.small != null || sideBySide != null
         cameraWidgets.forEach { it.isVisible = showsPayload && !mapIsLarge }
+        // It takes photos and videos with one camera, and two side by side record together.
+        if (sideBySide != null) cameraControls.isVisible = false
         colourBands.isVisible = showsPayload && !mapIsLarge && CameraUtil.isSupportForNDVI(lens)
         fpvDisplay.isVisible = camera != null && !showsPayload && !mapIsLarge
         // DJI's name is misleading: "true" shows speed and height here. The FPV display has its own.
         situation.setSimpleModeEnable(!fpvDisplay.isVisible)
-        touchFocus.isInteractionEnabled = showsPayload && !mapIsLarge
+        // It is only in one of the videos, and with two side by side a tap chooses the camera.
+        touchFocus.isInteractionEnabled = showsPayload && !mapIsLarge && sideBySide == null
 
         if (camera != null && showsPayload) {
             (cameraWidgets + colourBands + touchFocus + situation).forEach {
                 (it as? ICameraIndex)?.updateIfNeeded(camera.djiType, lens)
             }
         }
-        val payload = listOfNotNull(camera, cameras.sources.small).find { !it.isForFlying }
-        macros.onVideoChanged(payload, inMainVideo = showsPayload && !mapIsLarge)
-        pitchButtons.camera = payload
+        if (sideBySide == null) {
+            val payload = listOfNotNull(camera, cameras.sources.small).find { !it.isForFlying }
+            macros.onVideoChanged(payload, inMainVideo = showsPayload && !mapIsLarge)
+            pitchButtons.camera = payload
+        } else {
+            macros.onVideoChanged(null, inMainVideo = false)
+            pitchButtons.camera = camera
+        }
         val canZoom = showsPayload && !mapIsLarge && Lens.ZOOM in cameras.lenses && cameras.lens in listOf(Lens.WIDE, Lens.ZOOM)
         zoom.use(camera.takeIf { canZoom })
         showZoom()
@@ -366,13 +433,18 @@ class FlightActivity : AppCompatActivity() {
     private fun showZoom() {
         val ratio = zoom.ratio
         zoomFrame.isVisible = ratio != null && cameras.lens == Lens.WIDE
-        if (ratio != null && zoomFrame.isVisible) zoomFrame.show(ratio, zoom.isMoving, videoShape(), zoom.shotShape)
+        if (ratio == null || !zoomFrame.isVisible) return
+        if (zoomFrame.parent !== controlledVideo) {
+            (zoomFrame.parent as ViewGroup).removeView(zoomFrame)
+            controlledVideo.addView(zoomFrame)
+        }
+        zoomFrame.show(ratio, zoom.isMoving, videoShape(), zoom.shotShape)
     }
 
-    /** Width divided by height of the main video, which depends on the camera and its mode. Null if not known. */
+    /** Width divided by height of the video that the buttons control. It depends on the camera and its mode. Null if not known. */
     private fun videoShape(): Double? {
-        demo?.let { return it.camera.shape }
-        val camera = cameras.sources.main ?: return null
+        val camera = cameras.controlled ?: return null
+        demo?.let { return it.cameraAt(camera.djiType).shape }
         val frame = MediaDataCenter.getInstance().cameraStreamManager.getAircraftStreamFrameInfo(camera.djiType) ?: return null
         return if (frame.width > 0 && frame.height > 0) frame.width.toDouble() / frame.height else null
     }

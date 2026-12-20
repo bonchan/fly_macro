@@ -40,7 +40,7 @@ class MacrosInDemoTest {
         val east = point.eastM - drone.eastM
         val yaw = (Math.toDegrees(atan2(east, north)) - drone.headingDeg + 180).mod(360.0) - 180
         val pitch = -Math.toDegrees(atan2(drone.heightM - point.upM, hypot(north, east)))
-        drone.turnCamera(yaw - drone.cameraYawDeg, pitch - drone.cameraPitchDeg, 1000)
+        drone.camera.turn(yaw - drone.camera.yawDeg, pitch - drone.camera.pitchDeg, 1000)
     }
 
     private fun run(type: MacroType) {
@@ -50,7 +50,7 @@ class MacrosInDemoTest {
         while (true) {
             val move = runner.next(look(), Sticks()) ?: break
             drone.step(move.command, 50)
-            if (move.centreCamera) drone.centreCamera(50)
+            if (move.centreCamera) drone.camera.turnTo(0.0, 50)
         }
         assertEquals(MacroStatus.Ended(type, null), status)
     }

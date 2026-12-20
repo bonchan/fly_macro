@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The buttons for both cameras of the odometer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <Button
+        android:id="@+id/record"
+        style="@style/OdometerButton"
+        android:layout_width="144dp"
+        android:layout_height="40dp"
+        android:textColor="@color/recording"
+        android:textStyle="bold"
+        tools:text="@string/record_both" />
+
+    <Button
+        android:id="@+id/point_to_saved"
+        style="@style/OdometerButton"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_marginStart="16dp"
+        android:text="@string/point_to_saved" />
+
+    <Button
+        android:id="@+id/save_config"
+        style="@style/OdometerButton"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_marginStart="8dp"
+        android:text="@string/save_config" />
+</LinearLayout>

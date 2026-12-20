@@ -21,6 +21,10 @@ object DemoMode {
     /** The simulated drone, or null when demo mode is off. */
     val drone: StateFlow<DemoDrone?> = _drone.asStateFlow()
 
+    /** To see what the app does when only one of two cameras records. Off every time the app starts. */
+    @Volatile
+    var rightCameraFails = false
+
     /** Whose scene the drone flies in. */
     private var type = FlightType.entries.first()
 
@@ -36,9 +40,11 @@ object DemoMode {
     /** Returns whether demo mode is on. */
     fun enter(): Boolean {
         if (DjiConnection.status.value.droneConnected) return false
-        if (_drone.value == null) _drone.value = DemoDrone(type.setup.demoScene()).apply { start(RemoteSticks()) }
+        if (_drone.value == null) _drone.value = newDrone().apply { start(RemoteSticks()) }
         return true
     }
+
+    private fun newDrone() = type.setup.run { DemoDrone(demoScene(), hasRightCamera = sideBySide != null) }
 
     /** The pilot is going to fly [type]: if the drone is in the scene of another one, it starts again in the right one. */
     fun prepare(type: FlightType) {

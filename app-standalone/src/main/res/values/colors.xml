@@ -5,4 +5,8 @@
     <color name="zoom_moving">#FFFFD600</color>
     <color name="zoom_ready">#FF00E676</color>
     <color name="demo">#FFFFB300</color>
+    <!-- Of two cameras side by side, the one that the dials move. -->
+    <color name="with_dials">#FF40C4FF</color>
+    <color name="recording">#FFFF6E6E</color>
+    <color name="alarm">#FFD50000</color>
 </resources>

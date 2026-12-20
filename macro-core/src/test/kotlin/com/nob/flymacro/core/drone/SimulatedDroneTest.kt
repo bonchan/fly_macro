@@ -92,13 +92,18 @@ class SimulatedDroneTest {
 
     @Test
     fun `tilts the camera to an angle and stays there`() {
-        assertEquals(false, drone.tiltCamera(-61.0, 100))
-        repeat(20) { drone.tiltCamera(-61.0, 100) }
-        assertEquals(-61.0, drone.cameraPitchDeg, 0.0)
-        assertEquals(true, drone.tiltCamera(-61.0, 100))
+        assertEquals(false, drone.camera.tiltTo(-61.0, 100))
+        repeat(20) { drone.camera.tiltTo(-61.0, 100) }
+        assertEquals(-61.0, drone.camera.pitchDeg, 0.0)
+        assertEquals(true, drone.camera.tiltTo(-61.0, 100))
 
-        repeat(30) { drone.tiltCamera(80.0, 100) }
-        assertEquals("as far as the camera can", 30.0, drone.cameraPitchDeg, 0.0)
-        assertEquals(0.0, drone.cameraYawDeg, 0.0)
+        repeat(30) { drone.camera.tiltTo(80.0, 100) }
+        assertEquals("as far as the camera can", 30.0, drone.camera.pitchDeg, 0.0)
+        assertEquals(0.0, drone.camera.yawDeg, 0.0)
+
+        assertEquals(false, drone.camera.turnTo(40.0, 100))
+        repeat(20) { drone.camera.turnTo(40.0, 100) }
+        assertEquals(40.0, drone.state.camera.yawDeg, 0.0)
+        assertEquals("its tilt stays", 30.0, drone.state.camera.pitchDeg, 0.0)
     }
 }

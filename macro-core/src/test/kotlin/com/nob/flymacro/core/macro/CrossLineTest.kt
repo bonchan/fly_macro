@@ -40,7 +40,7 @@ class CrossLineTest {
         val below = drone.heightM - wireHeightM
         val yaw = (0.0 - drone.headingDeg + 180).mod(360.0) - 180
         val pitch = -Math.toDegrees(atan2(below, away))
-        drone.turnCamera(yaw - drone.cameraYawDeg, pitch - drone.cameraPitchDeg, 1000)
+        drone.camera.turn(yaw - drone.camera.yawDeg, pitch - drone.camera.pitchDeg, 1000)
         return hypot(away, below)
     }
 
@@ -55,7 +55,7 @@ class CrossLineTest {
             val move = runner.next(drone.state, sticks) ?: break
             (status as? MacroStatus.Running)?.doing?.substringBefore(',')?.let { if (seen.lastOrNull() != it) seen += it }
             drone.step(move.command, 50)
-            if (move.centreCamera) drone.centreCamera(50)
+            if (move.centreCamera) drone.camera.turnTo(0.0, 50)
         }
     }
 
@@ -95,7 +95,7 @@ class CrossLineTest {
             assertEquals("nose at $headingDeg", start + macro.forwardM, test.drone.northM, 0.5)
             assertEquals("nose at $headingDeg", 0.0, test.drone.eastM, 0.5)
             assertEquals("nose at $headingDeg", 180.0, test.drone.headingDeg, 2.0)
-            assertEquals("camera is centred", 0.0, test.drone.cameraYawDeg, 1.5)
+            assertEquals("camera is centred", 0.0, test.drone.camera.yawDeg, 1.5)
         }
     }
 
@@ -108,7 +108,7 @@ class CrossLineTest {
         while (true) {
             val move = runner.next(drone.state, Sticks()) ?: break
             drone.step(move.command, 50)
-            if (move.centreCamera) drone.centreCamera(50)
+            if (move.centreCamera) drone.camera.turnTo(0.0, 50)
             assertTrue("height ${drone.heightM}", drone.heightM > heightM - 0.3)
             assertTrue("north ${drone.northM}", drone.northM < macro.forwardM + 1.0)
             assertTrue("speed ${drone.velocity.forwardMps}", drone.velocity.forwardMps <= 4.01)

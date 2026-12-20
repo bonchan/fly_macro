@@ -202,9 +202,9 @@ class FollowLineTest private constructor(private val limits: DroneLimits) {
     @Test
     fun `the angle is that of the camera`() {
         hover(30.0, 0.0, 36.0)
-        drone.turnCamera(20.0, 0.0, 1000)
+        drone.camera.turn(20.0, 0.0, 1000)
         follow(line(LocalPoint(60.0, -80.0, 28.0), LocalPoint(60.0, 80.0, 28.0)), direction = Direction.BACK)
-        assertEquals("from 65 to its mirror image", 295.0, drone.headingDeg + drone.cameraYawDeg, 3.0)
+        assertEquals("from 65 to its mirror image", 295.0, drone.headingDeg + drone.camera.yawDeg, 3.0)
     }
 
     @Test

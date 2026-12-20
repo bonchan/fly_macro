@@ -4,6 +4,14 @@
     <!-- The map or video that is not in the large view. 16:9, like the video. -->
     <dimen name="small_window_width">144dp</dimen>
     <dimen name="small_window_height">81dp</dimen>
+    <!-- The camera buttons, below the small video. -->
+    <dimen name="view_buttons_top">97dp</dimen>
+    <!-- Next to the small video, and below the camera's settings. -->
+    <dimen name="type_panel_start">160dp</dimen>
+    <dimen name="type_panel_top">46dp</dimen>
+    <!-- Two videos side by side, next to the camera buttons. -->
+    <dimen name="side_by_side_start">124dp</dimen>
+    <dimen name="side_by_side_gap">4dp</dimen>
     <dimen name="zoom_text">14sp</dimen>
     <!-- The lines of a file, below its name. -->
     <dimen name="line_indent">28dp</dimen>

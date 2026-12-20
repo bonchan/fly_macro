@@ -33,8 +33,10 @@ class MacrosActivity : AppCompatActivity() {
         padForSystemBars(findViewById(R.id.macros_root))
         findViewById<View>(R.id.done).setOnClickListener { finish() }
 
+        val macros = MacroCatalog.of(flightType)
+        if (macros.isEmpty()) return findViewById<TextView>(R.id.macros_explanation).setText(R.string.no_macros)
         SideButton.FOR_MACROS.forEachIndexed(::addButton)
-        MacroCatalog.of(flightType).forEach(::addMacro)
+        macros.forEach(::addMacro)
     }
 
     private fun addButton(index: Int, button: SideButton) {

@@ -12,12 +12,14 @@ class MacroCatalogTest {
     @Test
     fun `each type of flight has its macros`() {
         assertEquals(listOf(CrossLine, FollowLine), MacroCatalog.of(FlightType.POWER_LINES))
+        assertEquals("only records", emptyList<MacroType>(), MacroCatalog.of(FlightType.ODOMETER))
     }
 
     @Test
     fun `finds the type of flight that was saved`() {
         for (type in FlightType.entries) assertEquals(type, FlightType.of(type.id))
         assertEquals("the app saved this one", FlightType.POWER_LINES, FlightType.of("power-lines"))
+        assertEquals("the app saved this one", FlightType.ODOMETER, FlightType.of("odometer"))
         assertNull(FlightType.of("no longer exists"))
         assertNull(FlightType.of(null))
     }

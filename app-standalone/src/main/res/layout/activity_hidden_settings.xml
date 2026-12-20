@@ -32,6 +32,12 @@
             android:layout_height="wrap_content"
             tools:text="@string/demo_explanation" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/right_camera_fails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/demo_right_camera_fails" />
+
         <TextView
             android:id="@+id/controller_model"
             android:layout_width="match_parent"

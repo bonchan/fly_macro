@@ -31,6 +31,35 @@
     <string name="minus">−</string>
     <string name="plus">+</string>
 
+    <string name="no_macros">This type of flight has no macros</string>
+
+    <!-- Odometer -->
+    <string name="camera_left">Left camera</string>
+    <string name="with_dials">%1$s · dials</string>
+    <string name="dials_moved">The dials and the angle buttons now move this one: %1$s</string>
+    <string name="dials_failed">The dials did not change camera</string>
+    <string name="aim_pitch">pitch</string>
+    <string name="aim_yaw">yaw</string>
+    <string name="aim_laser">laser</string>
+    <string name="aim_now">now</string>
+    <string name="aim_saved">saved</string>
+    <string name="aim_degrees">%1$.1f°</string>
+    <string name="aim_unknown">–</string>
+    <string name="record_both">● Record both</string>
+    <string name="record_stop">■ Stop recording</string>
+    <string name="recording">● REC %1$02d:%2$02d</string>
+    <string name="recording_starting">Starting…</string>
+    <string name="recording_stopping">Stopping…</string>
+    <string name="recording_off">Not recording</string>
+    <string name="alarm_not_recording">NOT RECORDING\nTap to start it</string>
+    <string name="alarm_not_connected">NOT CONNECTED</string>
+    <string name="point_to_saved">Point to saved</string>
+    <string name="point_failed">This camera did not turn to its angles: %1$s</string>
+    <string name="save_config">Save config</string>
+    <string name="config_saved">Saved the angles and laser distances of both cameras</string>
+    <string name="config_saved_without_laser">Saved, but without a laser distance: %1$s</string>
+    <string name="config_not_saved">Nothing saved. Not connected: %1$s</string>
+
     <!-- Lines and towers -->
     <string name="lines">Lines</string>
     <string name="lines_and_towers">Lines and towers</string>
@@ -103,7 +132,8 @@
     <!-- Hidden settings -->
     <string name="hidden_settings">Hidden settings</string>
     <string name="demo_mode">Demo mode</string>
-    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It starts next to the selected line, or to a made-up one, and ends by itself when a real drone connects.</string>
+    <string name="demo_explanation">Simulates a connected M300 with a thermal camera. It starts next to the selected line, or to a made-up one. The odometer has a road instead, and a second camera. It ends by itself when a real drone connects.</string>
+    <string name="demo_right_camera_fails">Odometer: the right camera does not record</string>
     <string name="demo_not_available">Not available while a real drone is connected.</string>
     <string name="controller_model">Controller: %1$s, %2$s</string>
     <string name="side_buttons_yes">with L and R buttons</string>

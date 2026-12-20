@@ -3,12 +3,14 @@ package com.nob.flymacro.standalone.demo
 import android.util.Log
 import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.drone.MoveCommand
+import com.nob.flymacro.core.drone.SimulatedCamera
 import com.nob.flymacro.core.drone.SimulatedDrone
 import com.nob.flymacro.core.drone.SimulatedDrone.Phase
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.standalone.dji.M300
+import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.limitsOf
 import com.nob.flymacro.standalone.flight.Camera
 import com.nob.flymacro.standalone.flight.PHOTO_SHAPE
@@ -64,7 +66,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** What the demo video needs to draw. Metres from home, degrees, and [yawDeg] from the drone's nose. */
+/** What the demo video of one camera needs to draw. Metres from home, degrees, and [yawDeg] from the drone's nose. */
 data class DemoCamera(
     val northM: Double = 0.0,
     val eastM: Double = 0.0,
@@ -78,12 +80,12 @@ data class DemoCamera(
 )
 
 /**
- * A pretend M300 with a Zenmuse H20T. DJI's widgets ask it instead of DJI's SDK while demo mode is on,
- * and nothing they send to it reaches a real drone.
+ * A pretend M300 with a Zenmuse H20T, and an H20 to its right for the flights that need two cameras. DJI's widgets ask it
+ * instead of DJI's SDK while demo mode is on, and nothing they send to it reaches a real drone.
  *
  * @property scene what it sees, and where it starts
  */
-class DemoDrone(val scene: DemoScene) : DroneSource {
+class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSource {
     val limits = limitsOf(M300)
     private val flight = SimulatedDrone(scene.home.latitude, scene.home.longitude, limits)
 
@@ -94,16 +96,37 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
     private var sticks: StickSource? = null
     private var battery = 96.0
     private var flightTimeMs = 0L
-    private var recordingMs = 0L
 
-    /** Where the pilot sent the zoom and the camera's tilt. Like real ones, they take a moment. */
-    private var zoomGoal = START_ZOOM
-    private var zoom = START_ZOOM
-    private var pitchGoalDeg: Double? = null
+    /** One of its cameras, with its own gimbal and recording. */
+    private inner class Payload(val camera: Camera, val type: CameraType, val lenses: List<CameraVideoStreamSourceType>) {
+        val place = camera.djiType
+        val gimbal = if (camera == Camera.MAIN) flight.camera else SimulatedCamera()
+        var recordingMs = 0L
 
-    @Volatile
-    var camera = DemoCamera()
-        private set
+        /** Where the pilot sent the zoom and the gimbal. Like real ones, they take a moment. */
+        var zoomGoal = START_ZOOM
+        var zoom = START_ZOOM
+        var pitchGoalDeg: Double? = null
+        var yawGoalDeg: Double? = null
+
+        @Volatile
+        var view = DemoCamera()
+
+        fun <T : Any> report(info: DJIKeyInfo<T>, value: T) = publish(info, value, place)
+        fun <T : Any> read(info: DJIKeyInfo<T>): T? = getCacheValue(KeyTools.createKey(info, place))
+    }
+
+    private val mainCamera = Payload(Camera.MAIN, CameraType.ZENMUSE_H20T, LENSES)
+    private val payloads = listOfNotNull(
+        mainCamera,
+        if (hasRightCamera) Payload(Camera.RIGHT, CameraType.ZENMUSE_H20, LENSES - CameraVideoStreamSourceType.INFRARED_CAMERA) else null,
+    )
+
+    /** The cameras it announces. */
+    val cameras = payloads.map { it.camera } + Camera.FPV
+
+    /** What the camera at [place] sees. The FPV camera gets that of the main one. */
+    fun cameraAt(place: ComponentIndexType): DemoCamera = (payloads.find { it.place == place } ?: mainCamera).view
 
     /** What a macro knows about this drone. */
     @Volatile
@@ -160,11 +183,8 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         if (nameOf(key) == nameOf(KeyTools.createKey(FlightControllerKey.KeyGoHomeHeight))) {
             flight.returnHeightM = (value as Int).toDouble()
         }
-        if (nameOf(key) == nameOf(KeyTools.createKey(CameraKey.KeyCameraZoomRatios))) {
-            zoomGoal = value as Double
-        } else {
-            publish(key, value)
-        }
+        val zooming = payloads.find { nameOf(key) == nameOf(KeyTools.createKey(CameraKey.KeyCameraZoomRatios, it.place)) }
+        if (zooming != null) zooming.zoomGoal = value as Double else publish(key, value)
     }
 
     override fun <P : Any, R : Any> performAction(key: DJIKey.ActionKey<P, R>, argument: P?): Completable {
@@ -180,16 +200,25 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         action(FlightControllerKey.KeyStopAutoLanding) { flight.cancel() },
         action(FlightControllerKey.KeyStartGoHome) { flight.returnHome() },
         action(FlightControllerKey.KeyStopGoHome) { flight.cancel() },
-        action(GimbalKey.KeyRotateByAngle) { pitchGoalDeg = it?.pitch },
         action(CameraKey.KeyStartShootPhoto) { takePhoto() },
         action(CameraKey.KeyStopShootPhoto) { publish(CameraKey.KeyIsShootingPhoto, false) },
-        action(CameraKey.KeyStartRecord) {
-            recordingMs = 0
-            publish(CameraKey.KeyRecordingTime, 0)
-            publish(CameraKey.KeyIsRecording, true)
+    ) + payloads.flatMap(::actionsOf)
+
+    private fun actionsOf(payload: Payload) = listOf(
+        action(GimbalKey.KeyRotateByAngle, payload.place) { angles ->
+            payload.pitchGoalDeg = angles?.pitch
+            payload.yawGoalDeg = angles?.yaw?.takeIf { angles.yawIgnored != true }
         },
-        action(CameraKey.KeyStopRecord) { publish(CameraKey.KeyIsRecording, false) },
+        action(CameraKey.KeyStartRecord, payload.place) { startRecording(payload) },
+        action(CameraKey.KeyStopRecord, payload.place) { payload.report(CameraKey.KeyIsRecording, false) },
     )
+
+    private fun startRecording(payload: Payload) {
+        if (payload.camera == Camera.RIGHT && DemoMode.rightCameraFails) return
+        payload.recordingMs = 0
+        payload.report(CameraKey.KeyRecordingTime, 0)
+        payload.report(CameraKey.KeyIsRecording, true)
+    }
 
     private var photos = 0
 
@@ -235,31 +264,35 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         publish(AirLinkKey.KeyDownLinkQuality, 100)
         publish(AirLinkKey.KeyLinkSignalQuality, 100)
 
-        publish(GimbalKey.KeyConnection, true)
-        publish(
+        payloads.forEach(::publishFixedValues)
+    }
+
+    private fun publishFixedValues(payload: Payload) = with(payload) {
+        report(GimbalKey.KeyConnection, true)
+        report(
             GimbalKey.KeyGimbalAttitudeRange,
             GimbalAttitudeRange(DoubleMinMax(0.0, 0.0), DoubleMinMax(-90.0, 30.0), DoubleMinMax(-170.0, 170.0)),
         )
 
-        publish(CameraKey.KeyConnection, true)
-        publish(CameraKey.KeyCameraType, CameraType.ZENMUSE_H20T)
-        publish(CameraKey.KeyCameraVideoStreamSourceRange, ArrayList(LENSES))
-        publish(CameraKey.KeyCameraVideoStreamSource, CameraVideoStreamSourceType.WIDE_CAMERA)
-        publish(CameraKey.KeyCameraMode, CameraMode.PHOTO_NORMAL)
-        publish(CameraKey.KeyShootPhotoMode, CameraShootPhotoMode.NORMAL)
-        publish(CameraKey.KeyIsShootingPhoto, false)
+        report(CameraKey.KeyConnection, true)
+        report(CameraKey.KeyCameraType, type)
+        report(CameraKey.KeyCameraVideoStreamSourceRange, ArrayList(lenses))
+        report(CameraKey.KeyCameraVideoStreamSource, CameraVideoStreamSourceType.WIDE_CAMERA)
+        report(CameraKey.KeyCameraMode, CameraMode.PHOTO_NORMAL)
+        report(CameraKey.KeyShootPhotoMode, CameraShootPhotoMode.NORMAL)
+        report(CameraKey.KeyIsShootingPhoto, false)
         // DJI's photo button does nothing until the camera says this.
-        publish(CameraKey.KeyShootPhotoNotAllowed, false)
-        publish(CameraKey.KeyIsRecording, false)
-        publish(CameraKey.KeyRecordingTime, 0)
-        publish(CameraKey.KeyCameraZoomRatiosRange, ZoomRange(2, 5, 10, 20, 40, 80, 160, 200))
-        publish(CameraKey.KeyCameraZoomRatios, START_ZOOM)
-        publish(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
-        publish(CameraKey.KeyThermalZoomRatios, 1.0)
+        report(CameraKey.KeyShootPhotoNotAllowed, false)
+        report(CameraKey.KeyIsRecording, false)
+        report(CameraKey.KeyRecordingTime, 0)
+        report(CameraKey.KeyCameraZoomRatiosRange, ZoomRange(2, 5, 10, 20, 40, 80, 160, 200))
+        report(CameraKey.KeyCameraZoomRatios, START_ZOOM)
+        report(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
+        report(CameraKey.KeyThermalZoomRatios, 1.0)
         // The app has to turn it on, as with a real camera.
-        publish(CameraKey.KeyLaserMeasureEnabled, false)
-        publish(CameraKey.KeySDCardAvailablePhotoCount, 999)
-        publish(
+        report(CameraKey.KeyLaserMeasureEnabled, false)
+        report(CameraKey.KeySDCardAvailablePhotoCount, 999)
+        report(
             CameraKey.KeyCameraStorageInfos,
             CameraStorageInfos(
                 CameraStorageLocation.SDCARD,
@@ -272,24 +305,30 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
     private fun step(sticks: StickSource) {
         val macro = macros.next(state, sticks.sticks)
         flight.step(macro?.command ?: sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
-        flight.turnCamera(sticks.turnDial * GIMBAL_DEG_PER_SEC, sticks.tiltDial * GIMBAL_DEG_PER_SEC, STEP_MS)
-        if (macro?.centreCamera == true) flight.centreCamera(STEP_MS)
-        moveToGoals(sticks)
-        updateCamera()
-        state = flight.state.run { copy(camera = camera.copy(laserM = measure())) }
+        val withDials = read(RemoteControllerKey.KeyControllingGimbal)
+        val turned = payloads.find { it.place == withDials } ?: mainCamera
+        turned.gimbal.turn(sticks.turnDial * GIMBAL_DEG_PER_SEC, sticks.tiltDial * GIMBAL_DEG_PER_SEC, STEP_MS)
+        // The dials win, so the pilot can always stop the camera.
+        if (sticks.tiltDial != 0.0) turned.pitchGoalDeg = null
+        if (sticks.turnDial != 0.0) turned.yawGoalDeg = null
+        if (macro?.centreCamera == true) flight.camera.turnTo(0.0, STEP_MS)
+        for (payload in payloads) {
+            moveToGoals(payload)
+            updateView(payload)
+        }
+        state = flight.state.run { copy(camera = camera.copy(laserM = measure(mainCamera))) }
         steps++
         if (steps % STEPS_PER_REPORT == 0) report(STEP_MS * STEPS_PER_REPORT)
     }
 
-    private fun moveToGoals(sticks: StickSource) {
-        // The dial wins, so the pilot can always stop the camera.
-        if (sticks.tiltDial != 0.0) pitchGoalDeg = null
-        pitchGoalDeg?.let { if (flight.tiltCamera(it, STEP_MS)) pitchGoalDeg = null }
+    private fun moveToGoals(payload: Payload) = with(payload) {
+        pitchGoalDeg?.let { if (gimbal.tiltTo(it, STEP_MS)) pitchGoalDeg = null }
+        yawGoalDeg?.let { if (gimbal.turnTo(it, STEP_MS)) yawGoalDeg = null }
 
         if (zoom != zoomGoal) {
             val most = ZOOM_PER_SEC.pow(STEP_MS / 1000.0)
             zoom = zoomGoal.coerceIn(zoom / most, zoom * most)
-            publish(CameraKey.KeyCameraZoomRatios, (zoom * 10).roundToInt() / 10.0)
+            report(CameraKey.KeyCameraZoomRatios, (zoom * 10).roundToInt() / 10.0)
         }
     }
 
@@ -338,27 +377,31 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
         publish(FlightControllerKey.KeyFCFlightMode, flight.phase.toDjiMode())
         publish(FlightControllerKey.KeyFlightModeString, flight.phase.toText())
 
-        publish(GimbalKey.KeyYawRelativeToAircraftHeading, state.camera.yawDeg)
-        publish(
+        for (payload in payloads) report(payload, state.headingDeg, elapsedMs)
+        reportBattery(flying, elapsedMs)
+    }
+
+    private fun report(payload: Payload, headingDeg: Double, elapsedMs: Long) = with(payload) {
+        report(GimbalKey.KeyYawRelativeToAircraftHeading, gimbal.yawDeg)
+        report(
             GimbalKey.KeyGimbalAttitude,
-            Attitude(state.camera.pitchDeg, 0.0, (state.headingDeg + state.camera.yawDeg).toDjiAngle()),
+            Attitude(gimbal.pitchDeg, 0.0, (headingDeg + gimbal.yawDeg).toDjiAngle()),
         )
-        reportLaser()
+        reportLaser(payload)
         if (read(CameraKey.KeyIsRecording) == true) {
             recordingMs += elapsedMs
-            publish(CameraKey.KeyRecordingTime, (recordingMs / 1000).toInt())
+            report(CameraKey.KeyRecordingTime, (recordingMs / 1000).toInt())
         }
-        reportBattery(flying, elapsedMs)
     }
 
     private fun Double.toDjiAngle() = (this + 180.0).mod(360.0) - 180.0
 
-    private fun reportLaser() {
-        val laserM = state.camera.laserM
+    private fun reportLaser(payload: Payload) {
+        val laserM = measure(payload)
         val measured = LaserMeasureInformation()
         measured.distance = laserM ?: 0.0
         measured.laserMeasureState = if (laserM == null) LaserMeasureState.NO_SIGNAL else LaserMeasureState.NORMAL
-        publish(CameraKey.KeyLaserMeasureInformation, measured)
+        payload.report(CameraKey.KeyLaserMeasureInformation, measured)
     }
 
     private var batteryReported = -1
@@ -400,21 +443,22 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
     }
 
     /** What the laser measures right now, or null when it is off or hits nothing. */
-    private fun measure(): Double? {
-        if (read(CameraKey.KeyLaserMeasureEnabled) != true) return null
-        val eye = Point(camera.northM, camera.eastM, camera.heightM)
-        return scene.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
+    private fun measure(payload: Payload): Double? {
+        if (payload.read(CameraKey.KeyLaserMeasureEnabled) != true) return null
+        val view = payload.view
+        val eye = Point(view.northM, view.eastM, view.heightM)
+        return scene.laserDistance(eye, view.headingDeg + view.yawDeg, view.pitchDeg)
     }
 
-    private fun updateCamera() {
+    private fun updateView(payload: Payload) = with(payload) {
         val lens = read(CameraKey.KeyCameraVideoStreamSource) ?: CameraVideoStreamSourceType.WIDE_CAMERA
-        camera = DemoCamera(
+        view = DemoCamera(
             northM = flight.northM,
             eastM = flight.eastM,
             heightM = flight.heightM + CAMERA_HEIGHT_M,
             headingDeg = flight.headingDeg,
-            yawDeg = flight.cameraYawDeg,
-            pitchDeg = flight.cameraPitchDeg,
+            yawDeg = gimbal.yawDeg,
+            pitchDeg = gimbal.pitchDeg,
             lens = lens,
             zoom = when (lens) {
                 CameraVideoStreamSourceType.ZOOM_CAMERA -> read(CameraKey.KeyCameraZoomRatios)
@@ -456,8 +500,11 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
 
     /** [run] gets the value sent with the action, if it has one. */
     @Suppress("UNCHECKED_CAST")
-    private fun <P : Any> action(info: DJIActionKeyInfo<P, *>, run: (P?) -> Unit): Pair<String, (Any?) -> Unit> =
-        nameOf(KeyTools.createKey(info)) to { value -> run(value as P?) }
+    private fun <P : Any> action(
+        info: DJIActionKeyInfo<P, *>,
+        component: ComponentIndexType = ComponentIndexType.LEFT_OR_MAIN,
+        run: (P?) -> Unit,
+    ): Pair<String, (Any?) -> Unit> = nameOf(KeyTools.createKey(info, component)) to { value -> run(value as P?) }
 
     /** DJI's keys also carry a lens, which this drone ignores. */
     private fun nameOf(key: DJIKey<*>) = "${key.componentType}/${key.componentIndex}/${key.keyIdentifier}"
@@ -482,9 +529,6 @@ class DemoDrone(val scene: DemoScene) : DroneSource {
     }
 
     companion object {
-        /** The cameras the demo drone announces. */
-        val CAMERAS = listOf(Camera.MAIN, Camera.FPV)
-
         private val LENSES = listOf(
             CameraVideoStreamSourceType.WIDE_CAMERA,
             CameraVideoStreamSourceType.ZOOM_CAMERA,

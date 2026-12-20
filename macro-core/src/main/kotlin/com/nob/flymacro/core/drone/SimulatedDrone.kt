@@ -31,11 +31,8 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
     var headingDeg = 0.0
         private set
 
-    /** Where the camera points, as in [CameraState]. It turns together with the drone. */
-    var cameraYawDeg = 0.0
-        private set
-    var cameraPitchDeg = -10.0
-        private set
+    /** The one that the macros use. */
+    val camera = SimulatedCamera()
 
     /** Current speeds relative to the nose. */
     var velocity = MoveCommand.HOVER
@@ -59,7 +56,7 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
                 headingDeg = headingDeg,
                 speedMps = hypot(hypot(velocity.forwardMps, velocity.rightMps), velocity.upMps),
                 acceptsCommands = phase == Phase.FLYING,
-                camera = CameraState(yawDeg = cameraYawDeg, pitchDeg = cameraPitchDeg),
+                camera = CameraState(yawDeg = camera.yawDeg, pitchDeg = camera.pitchDeg),
             )
         }
 
@@ -78,26 +75,6 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
     /** Stops landing or returning home, and hovers. */
     fun cancel() {
         if (phase == Phase.LANDING || phase == Phase.RETURNING_HOME) phase = Phase.FLYING
-    }
-
-    fun turnCamera(yawDegPerSec: Double, pitchDegPerSec: Double, elapsedMs: Long) {
-        cameraYawDeg = (cameraYawDeg + yawDegPerSec * elapsedMs / 1000).coerceIn(-MAX_CAMERA_YAW_DEG, MAX_CAMERA_YAW_DEG)
-        cameraPitchDeg = (cameraPitchDeg + pitchDegPerSec * elapsedMs / 1000)
-            .coerceIn(MIN_CAMERA_PITCH_DEG, MAX_CAMERA_PITCH_DEG)
-    }
-
-    /** Turns the camera back in line with the nose, a bit more every time it is called. */
-    fun centreCamera(elapsedMs: Long) {
-        val step = CENTRE_CAMERA_DEG_PER_SEC * elapsedMs / 1000
-        cameraYawDeg -= cameraYawDeg.coerceIn(-step, step)
-    }
-
-    /** Tilts the camera towards [pitchDeg], a bit more every time it is called. Returns whether it is there. */
-    fun tiltCamera(pitchDeg: Double, elapsedMs: Long): Boolean {
-        val goal = pitchDeg.coerceIn(MIN_CAMERA_PITCH_DEG, MAX_CAMERA_PITCH_DEG)
-        val step = TILT_CAMERA_DEG_PER_SEC * elapsedMs / 1000
-        cameraPitchDeg = goal.coerceIn(cameraPitchDeg - step, cameraPitchDeg + step)
-        return cameraPitchDeg == goal
     }
 
     /** Moves time forward by [elapsedMs]. [command] only counts while the pilot or a macro is in control. */
@@ -160,10 +137,5 @@ class SimulatedDrone(homeLatitude: Double, homeLongitude: Double, private val li
         const val AUTO_VERTICAL_MPS = 1.5
         const val TAKE_OFF_HEIGHT_M = 1.2
         const val ARRIVED_M = 0.5
-        const val MAX_CAMERA_YAW_DEG = 170.0
-        const val MIN_CAMERA_PITCH_DEG = -90.0
-        const val MAX_CAMERA_PITCH_DEG = 30.0
-        const val CENTRE_CAMERA_DEG_PER_SEC = 60.0
-        const val TILT_CAMERA_DEG_PER_SEC = 60.0
     }
 }

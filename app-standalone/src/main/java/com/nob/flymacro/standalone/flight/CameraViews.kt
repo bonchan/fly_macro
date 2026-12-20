@@ -45,7 +45,10 @@ fun List<CameraView>.keepPlaces(previous: List<CameraView>): List<CameraView> {
 }
 
 /** Which camera goes in the main video and which in the small one. */
-data class VideoSources(val main: Camera?, val small: Camera?)
+data class VideoSources(val main: Camera?, val small: Camera?) {
+    /** Without those that the drone does not have. */
+    fun among(available: List<Camera>) = VideoSources(main.takeIf { it in available }, small.takeIf { it in available })
+}
 
 /**
  * Keeps what the pilot chose while it is available. Otherwise: payload camera in the main video, FPV in the small one.

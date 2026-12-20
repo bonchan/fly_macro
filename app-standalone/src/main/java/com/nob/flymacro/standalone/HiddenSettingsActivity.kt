@@ -36,6 +36,10 @@ class HiddenSettingsActivity : AppCompatActivity() {
         demoSwitch.setOnClickListener {
             if (demoSwitch.isChecked) demoSwitch.isChecked = DemoMode.enter() else DemoMode.exit()
         }
+        findViewById<MaterialSwitch>(R.id.right_camera_fails).apply {
+            isChecked = DemoMode.rightCameraFails
+            setOnCheckedChangeListener { _, fails -> DemoMode.rightCameraFails = fails }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DjiConnection.status.combine(DemoMode.drone) { status, demo -> status.droneConnected to (demo != null) }

@@ -7,12 +7,8 @@ import com.nob.flymacro.core.lines.LineFile
 import com.nob.flymacro.core.lines.PowerLine
 import com.nob.flymacro.core.lines.Tower
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.math.tan
 
 /**
  * The demo scene of power lines: flat ground and a line, either made up or the pilot's own.
@@ -64,32 +60,6 @@ class DemoLandscape private constructor(
         )
     }
 
-    /** Passing within a degree of a wire is enough, so wires are easier to hit than in real life. */
-    override fun laserDistance(eye: Point, headingDeg: Double, pitchDeg: Double): Double? {
-        val heading = Math.toRadians(headingDeg)
-        val pitch = Math.toRadians(pitchDeg)
-        val ray = Point(cos(pitch) * cos(heading), cos(pitch) * sin(heading), sin(pitch))
-
-        val ground = if (ray.upM < 0) eye.upM / -ray.upM else null
-        val nearest = (beams.mapNotNull { distanceTo(it, eye, ray) } + listOfNotNull(ground)).minOrNull()
-        return nearest?.takeIf { it in LASER_MIN_M..LASER_MAX_M }
-    }
-
-    /** How far along [ray] it passes closest to [beam], or null if that is not close enough to hit it. */
-    private fun distanceTo(beam: Beam, eye: Point, ray: Point): Double? {
-        val along = beam.to - beam.from
-        val toEye = eye - beam.from
-        val slant = ray dot along
-        val length2 = along dot along
-        val share = ((along dot toEye) - slant * (ray dot toEye)) / max(1e-9, length2 - slant * slant)
-        val nearest = share.coerceIn(0.0, 1.0)
-        val distance = nearest * slant - (ray dot toEye)
-        if (distance <= 0) return null
-
-        val miss = toEye + ray * distance - along * nearest
-        return distance.takeIf { sqrt(miss dot miss) <= max(0.3, distance * tan(Math.toRadians(1.0))) }
-    }
-
     companion object {
         private const val MADE_UP_NAME = "Demo line"
 
@@ -108,9 +78,6 @@ class DemoLandscape private constructor(
         /** Of the pilot's own line, as much as the video can draw. Files with only the corners need towers in between. */
         private const val MAX_TOWERS = 40
         private const val MAX_SPAN_M = 400.0
-
-        private const val LASER_MIN_M = 3.0
-        private const val LASER_MAX_M = 1200.0
 
         /** A line that runs from west to east, north of home. */
         fun madeUp(homeLatitude: Double, homeLongitude: Double) = DemoLandscape(
@@ -155,8 +122,3 @@ class DemoLandscape private constructor(
         private const val MIN_WIRE_M = 8.0
     }
 }
-
-private operator fun Point.plus(o: Point) = Point(northM + o.northM, eastM + o.eastM, upM + o.upM)
-private operator fun Point.minus(o: Point) = Point(northM - o.northM, eastM - o.eastM, upM - o.upM)
-private operator fun Point.times(by: Double) = Point(northM * by, eastM * by, upM * by)
-private infix fun Point.dot(o: Point) = northM * o.northM + eastM * o.eastM + upM * o.upM

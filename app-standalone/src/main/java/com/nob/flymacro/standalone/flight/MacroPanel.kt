@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.nob.flymacro.core.macro.FlightType
+import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.core.macro.MacroPlan
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
@@ -39,6 +40,7 @@ class MacroPanel(
     private val hasSideButtons: Boolean,
 ) {
     private val preferences = MacroPreferences(activity, flight)
+    private val hasMacros = MacroCatalog.of(flight).isNotEmpty()
     private val openManager = activity.findViewById<View>(R.id.open_macros)
     private val target = activity.findViewById<View>(R.id.laser_target)
     private val text = activity.findViewById<TextView>(R.id.macro_text)
@@ -52,6 +54,7 @@ class MacroPanel(
     private var toldStatus = demo?.macroStatus
 
     init {
+        openManager.isVisible = hasMacros
         openManager.setOnClickListener { activity.open(MacrosActivity::class.java, flight) }
 
         val list = activity.findViewById<ViewGroup>(R.id.macro_buttons)
@@ -65,7 +68,10 @@ class MacroPanel(
 
     val isRunning get() = demo?.macroStatus is MacroStatus.Running
 
-    /** [camera] is the one whose laser to use, and [inMainVideo] whether the main video shows what it points at. */
+    /**
+     * [camera] is the one whose laser to use, or null to leave the lasers to the type of flight, and [inMainVideo] whether
+     * the main video shows what it points at.
+     */
     fun onVideoChanged(camera: Camera?, inMainVideo: Boolean) {
         laser.use(camera)
         videoShowsLaser = inMainVideo
@@ -76,6 +82,7 @@ class MacroPanel(
     fun press(button: SideButton) {
         val action = preferences.actionOf(button)
         when {
+            !hasMacros -> show(activity.getString(R.string.no_macros))
             demo == null -> show(activity.getString(R.string.macros_only_in_demo))
             isRunning -> demo.stopMacro("you pressed stop")
             else -> when (action) {
