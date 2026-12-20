@@ -4,6 +4,7 @@
     <!-- The map or video that is not in the large view. 16:9, like the video. -->
     <dimen name="small_window_width">144dp</dimen>
     <dimen name="small_window_height">81dp</dimen>
+    <dimen name="zoom_text">14sp</dimen>
     <!-- The lines of a file, below its name. -->
     <dimen name="line_indent">28dp</dimen>
 </resources>

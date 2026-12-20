@@ -39,6 +39,7 @@ import com.nob.flymacro.core.lines.PowerLine
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
+import com.nob.flymacro.standalone.controller.ThumbButton
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.demo.DemoVideoView
@@ -103,6 +104,7 @@ class FlightActivity : AppCompatActivity() {
     private val mainVideo by lazy { findViewById<FPVWidget>(R.id.widget_primary_fpv) }
     private val smallVideo by lazy { findViewById<FPVWidget>(R.id.widget_secondary_fpv) }
     private val touchFocus by lazy { findViewById<FPVInteractionWidget>(R.id.widget_fpv_interaction) }
+    private val zoomFrame by lazy { findViewById<ZoomFrame>(R.id.zoom_frame) }
     private val mapHolder by lazy { findViewById<MapHolder>(R.id.map_holder) }
     private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
     private val centreMap by lazy { findViewById<View>(R.id.centre_map) }
@@ -131,7 +133,12 @@ class FlightActivity : AppCompatActivity() {
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
     private val linesOnMap by lazy { LinesOnMap(map, ::select) }
     private val macros by lazy { MacroPanel(this, demo, hasSideButtons) }
+    private val zoom by lazy { CameraZoom(::showZoom, onFailure = { macros.show(getString(R.string.zoom_failed)) }) }
+    private val pitchButtons by lazy {
+        PitchButtons(findViewById(R.id.pitch_buttons), onFailure = { macros.show(getString(R.string.pitch_failed)) })
+    }
     private lateinit var photos: PhotoWatcher
+    private var thumbButton: ThumbButton? = null
     private var lens = CameraLensType.UNKNOWN
     private var mapIsLarge = false
     private var mapFollowsDrone = true
@@ -190,6 +197,8 @@ class FlightActivity : AppCompatActivity() {
                 while (true) {
                     macros.refresh()
                     linesOnMap.refresh()
+                    zoom.refresh()
+                    showZoom()
                     delay(MACRO_REFRESH_MS)
                 }
             }
@@ -380,7 +389,26 @@ class FlightActivity : AppCompatActivity() {
         }
         val payload = listOfNotNull(camera, cameras.sources.small).find { !it.isForFlying }
         macros.onVideoChanged(payload, inMainVideo = showsPayload && !mapIsLarge)
+        pitchButtons.camera = payload
+        val canZoom = showsPayload && !mapIsLarge && Lens.ZOOM in cameras.lenses && cameras.lens in listOf(Lens.WIDE, Lens.ZOOM)
+        zoom.use(camera.takeIf { canZoom })
+        showZoom()
         refreshViewButtons()
+    }
+
+    /** With the zoom lens there is DJI's zoom bar instead, as in DJI Pilot. */
+    private fun showZoom() {
+        val ratio = zoom.ratio
+        zoomFrame.isVisible = ratio != null && cameras.lens == Lens.WIDE
+        if (ratio != null && zoomFrame.isVisible) zoomFrame.show(ratio, zoom.isMoving, videoShape())
+    }
+
+    /** Width divided by height of the main video, which depends on the camera and its mode. Null if not known. */
+    private fun videoShape(): Double? {
+        val camera = cameras.sources.main
+        if (demo != null || camera == null) return null
+        val frame = MediaDataCenter.getInstance().cameraStreamManager.getAircraftStreamFrameInfo(camera.djiType) ?: return null
+        return if (frame.width > 0 && frame.height > 0) frame.width.toDouble() / frame.height else null
     }
 
     /** Widgets restart when their camera is set, so only do it for a new one. */
@@ -479,6 +507,7 @@ class FlightActivity : AppCompatActivity() {
         super.onResume()
         map.onResume()
         ViewUtil.setKeepScreen(this, true)
+        thumbButton = ThumbButton(zoom::hold)
         resumed = CompositeDisposable(
             warnings.closeButtonPressed().observeOn(AndroidSchedulers.mainThread())
                 .subscribe { if (it) warnings.isVisible = false },
@@ -494,6 +523,8 @@ class FlightActivity : AppCompatActivity() {
 
     override fun onPause() {
         resumed.dispose()
+        thumbButton?.stop()
+        zoom.hold(null)
         map.onPause()
         ViewUtil.setKeepScreen(this, false)
         super.onPause()
@@ -523,6 +554,8 @@ class FlightActivity : AppCompatActivity() {
         DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
         cameras.stop()
         macros.stop()
+        zoom.stop()
+        pitchButtons.stop()
         photos.stop()
         map.onDestroy()
         super.onDestroy()

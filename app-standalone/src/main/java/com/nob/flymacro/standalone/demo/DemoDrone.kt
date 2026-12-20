@@ -58,6 +58,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -91,6 +92,11 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
     private var battery = 96.0
     private var flightTimeMs = 0L
     private var recordingMs = 0L
+
+    /** Where the pilot sent the zoom and the camera's tilt. Like real ones, they take a moment. */
+    private var zoomGoal = START_ZOOM
+    private var zoom = START_ZOOM
+    private var pitchGoalDeg: Double? = null
 
     @Volatile
     var camera = DemoCamera()
@@ -151,23 +157,28 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         if (nameOf(key) == nameOf(KeyTools.createKey(FlightControllerKey.KeyGoHomeHeight))) {
             flight.returnHeightM = (value as Int).toDouble()
         }
-        publish(key, value)
+        if (nameOf(key) == nameOf(KeyTools.createKey(CameraKey.KeyCameraZoomRatios))) {
+            zoomGoal = value as Double
+        } else {
+            publish(key, value)
+        }
     }
 
     override fun <P : Any, R : Any> performAction(key: DJIKey.ActionKey<P, R>, argument: P?): Completable {
         val action = actions[nameOf(key)] ?: return Completable.error(NotInDemo(key))
-        return onThread(action)
+        return onThread { action(argument) }
     }
 
     override fun <T : Any> isKeySupported(key: DJIKey<T>): Boolean = valueOf(key).hasValue() || nameOf(key) in actions
 
-    private val actions: Map<String, () -> Unit> = mapOf(
+    private val actions: Map<String, (Any?) -> Unit> = mapOf(
         action(FlightControllerKey.KeyStartTakeoff) { flight.takeOff() },
         action(FlightControllerKey.KeyStartAutoLanding) { flight.land() },
         action(FlightControllerKey.KeyStopAutoLanding) { flight.cancel() },
         action(FlightControllerKey.KeyStartGoHome) { flight.returnHome() },
         action(FlightControllerKey.KeyStopGoHome) { flight.cancel() },
-        action(CameraKey.KeyStartShootPhoto, ::takePhoto),
+        action(GimbalKey.KeyRotateByAngle) { pitchGoalDeg = it?.pitch },
+        action(CameraKey.KeyStartShootPhoto) { takePhoto() },
         action(CameraKey.KeyStopShootPhoto) { publish(CameraKey.KeyIsShootingPhoto, false) },
         action(CameraKey.KeyStartRecord) {
             recordingMs = 0
@@ -237,7 +248,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         publish(CameraKey.KeyIsRecording, false)
         publish(CameraKey.KeyRecordingTime, 0)
         publish(CameraKey.KeyCameraZoomRatiosRange, ZoomRange(2, 5, 10, 20, 40, 80, 160, 200))
-        publish(CameraKey.KeyCameraZoomRatios, 5.0)
+        publish(CameraKey.KeyCameraZoomRatios, START_ZOOM)
         publish(CameraKey.KeyThermalZoomRatiosRange, ZoomRange(1, 2, 4, 8))
         publish(CameraKey.KeyThermalZoomRatios, 1.0)
         publish(CameraKey.KeyLaserMeasureEnabled, false)
@@ -257,10 +268,23 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         flight.step(macro?.command ?: sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
         flight.turnCamera(sticks.turnDial * GIMBAL_DEG_PER_SEC, sticks.tiltDial * GIMBAL_DEG_PER_SEC, STEP_MS)
         if (macro?.centreCamera == true) flight.centreCamera(STEP_MS)
+        moveToGoals(sticks)
         updateCamera()
         state = flight.state.run { copy(camera = camera.copy(laserM = measure())) }
         steps++
         if (steps % STEPS_PER_REPORT == 0) report(STEP_MS * STEPS_PER_REPORT)
+    }
+
+    private fun moveToGoals(sticks: StickSource) {
+        // The dial wins, so the pilot can always stop the camera.
+        if (sticks.tiltDial != 0.0) pitchGoalDeg = null
+        pitchGoalDeg?.let { if (flight.tiltCamera(it, STEP_MS)) pitchGoalDeg = null }
+
+        if (zoom != zoomGoal) {
+            val most = ZOOM_PER_SEC.pow(STEP_MS / 1000.0)
+            zoom = zoomGoal.coerceIn(zoom / most, zoom * most)
+            publish(CameraKey.KeyCameraZoomRatios, (zoom * 10).roundToInt() / 10.0)
+        }
     }
 
     private var steps = 0
@@ -423,7 +447,10 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
     private fun valueOf(key: DJIKey<*>): BehaviorProcessor<Any> =
         values.getOrPut(nameOf(key)) { BehaviorProcessor.create() }
 
-    private fun action(info: DJIActionKeyInfo<*, *>, run: () -> Unit) = nameOf(KeyTools.createKey(info)) to run
+    /** [run] gets the value sent with the action, if it has one. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <P : Any> action(info: DJIActionKeyInfo<P, *>, run: (P?) -> Unit): Pair<String, (Any?) -> Unit> =
+        nameOf(KeyTools.createKey(info)) to { value -> run(value as P?) }
 
     /** DJI's keys also carry a lens, which this drone ignores. */
     private fun nameOf(key: DJIKey<*>) = "${key.componentType}/${key.componentIndex}/${key.keyIdentifier}"
@@ -462,6 +489,10 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         private const val STEPS_PER_REPORT = 2
         private const val PHOTO_MS = 700L
         private const val GIMBAL_DEG_PER_SEC = 40.0
+        private const val START_ZOOM = 5.0
+
+        /** How many times larger the zoom gets in a second. */
+        private const val ZOOM_PER_SEC = 1.8
 
         /** Above the ground when the drone stands on it. */
         private const val CAMERA_HEIGHT_M = 0.5

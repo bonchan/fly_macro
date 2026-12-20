@@ -21,8 +21,14 @@ class CameraSwitcher(
     private val settingLens = CompositeDisposable()
 
     private var available = emptyList<Camera>()
-    private var lenses = emptyList<Lens>()
-    private var lens: Lens? = null
+
+    /** The lenses of the camera in the main video. */
+    var lenses = emptyList<Lens>()
+        private set
+
+    /** The one it shows. Null if it has none to choose, or until it tells. */
+    var lens: Lens? = null
+        private set
 
     var sources = VideoSources(main = null, small = null)
         private set

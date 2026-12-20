@@ -2,5 +2,7 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="zoom_moving">#FFFFD600</color>
+    <color name="zoom_ready">#FF00E676</color>
     <color name="demo">#FFFFB300</color>
 </resources>

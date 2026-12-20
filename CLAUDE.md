@@ -59,11 +59,16 @@ Package `com.nob.flymacro.standalone`:
   camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
   R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
-  button on screen: keep it that way.
+  button on screen: keep it that way. `ThumbButton` is the small stick that DJI calls 5D: up and down zoom. It reaches the
+  app through DJI's SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
   (`MacroPreferences`).
 - `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
   the camera's laser. Macros only fly in demo mode for now.
+- `flight/CameraZoom`: the zoom lens, also while the video shows the wide one. `ZoomGoal` has what the pilot asked for and
+  what the camera has. `ZoomFrame` draws it over the wide video, like DJI Pilot: yellow until the lens gets there, then
+  green. With the zoom lens there is DJI's zoom bar instead.
+- `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now.
 - `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
   photo, because DJI reports every file of it, and the last one again when the drone connects.
 - `lines/`: `LineStore` keeps the lines and what the pilot chose, and `InspectionStore` the inspections and which one gets
@@ -153,6 +158,8 @@ line. Not flown or tried with a real drone yet, the laser and the photos include
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
+Later: what the thermal lens sees, as a frame over the wide video. Let the pilot choose the angles of the pitch buttons.
+
 About the lines and inspections:
 - Only heights with `altitudeMode` absolute count. They are above sea level, so `FollowLine` only compares them with each
   other. Without them the drone stays level, whatever the ground does.
@@ -168,7 +175,11 @@ Known limits of the flight screen:
 - The map needs internet, except for places already seen. It has no satellite images yet.
 - DJI's kit has no gallery, waypoint planning, laser rangefinder or thermal palettes, unlike DJI Pilot.
 
-Check with a real drone: that every photo counts once in the inspection, also in interval mode.
+Check with a real drone:
+- That every photo counts once in the inspection, also in interval mode.
+- That the camera accepts the zoom while the video shows the wide lens: DJI's documentation asks for the zoom lens.
+- That `ZoomFrame` matches what the zoom lens sees. It takes a zoom of 1 as the wide picture.
+- That the pitch buttons reach +20.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.

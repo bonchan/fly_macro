@@ -30,6 +30,17 @@
                 app:uxsdk_sourceCameraNameVisibility="false"
                 app:uxsdk_sourceCameraSideVisibility="false">
 
+                <!-- Only with the wide lens: what the zoom lens sees. -->
+                <com.nob.flymacro.standalone.flight.ZoomFrame
+                    android:id="@+id/zoom_frame"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
                 <dji.v5.ux.cameracore.widget.fpvinteraction.FPVInteractionWidget
                     android:id="@+id/widget_fpv_interaction"
                     android:layout_width="0dp"
@@ -118,6 +129,16 @@
             android:orientation="vertical"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
+
+        <!-- Filled by PitchButtons. Side by side, to stay clear of the takeoff button on a small screen. -->
+        <LinearLayout
+            android:id="@+id/pitch_buttons"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/flight_margin"
+            android:orientation="horizontal"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/view_buttons" />
 
         <!-- Filled by MacroPanel. On the right, next to the R buttons of the controllers that have them. -->
         <LinearLayout

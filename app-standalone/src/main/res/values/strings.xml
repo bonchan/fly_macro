@@ -135,6 +135,10 @@
     <string name="macro_finished">%1$s finished</string>
     <string name="macro_stopped">%1$s stopped: %2$s</string>
     <string name="macros_only_in_demo">Macros only fly in demo mode for now</string>
+    <string name="zoom_ratio">%1$.1fx</string>
+    <string name="zoom_failed">The camera did not accept the zoom</string>
+    <string name="pitch">%1$+d°</string>
+    <string name="pitch_failed">The camera did not turn to that angle</string>
     <string name="lens_wide">Wide</string>
     <string name="lens_zoom">Zoom</string>
     <string name="lens_thermal">Thermal</string>

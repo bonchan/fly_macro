@@ -89,4 +89,16 @@ class SimulatedDroneTest {
         assertEquals(Phase.FLYING, drone.phase)
         assertTrue(drone.heightM > 5.0)
     }
+
+    @Test
+    fun `tilts the camera to an angle and stays there`() {
+        assertEquals(false, drone.tiltCamera(-61.0, 100))
+        repeat(20) { drone.tiltCamera(-61.0, 100) }
+        assertEquals(-61.0, drone.cameraPitchDeg, 0.0)
+        assertEquals(true, drone.tiltCamera(-61.0, 100))
+
+        repeat(30) { drone.tiltCamera(80.0, 100) }
+        assertEquals("as far as the camera can", 30.0, drone.cameraPitchDeg, 0.0)
+        assertEquals(0.0, drone.cameraYawDeg, 0.0)
+    }
 }
