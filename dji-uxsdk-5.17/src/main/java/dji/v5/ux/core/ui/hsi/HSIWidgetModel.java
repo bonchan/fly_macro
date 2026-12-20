@@ -20,7 +20,6 @@ import dji.sdk.keyvalue.value.common.LocationCoordinate3D;
 import dji.sdk.keyvalue.value.common.Velocity3D;
 import dji.sdk.keyvalue.value.flightcontroller.FCFlightMode;
 import dji.sdk.keyvalue.value.product.ProductType;
-import dji.v5.common.utils.RxUtil;
 import dji.v5.manager.aircraft.perception.PerceptionManager;
 import dji.v5.manager.aircraft.perception.data.ObstacleData;
 import dji.v5.manager.aircraft.perception.data.PerceptionInfo;
@@ -86,17 +85,18 @@ public class HSIWidgetModel extends WidgetModel implements LocationListener {
         bindDataProcessor(KeyTools.createKey(FlightControllerKey.KeyHomeLocation), homeLocationDataProcessor);
 
         /*kGimbalAttitude 获取的云台YAW 角度 和 飞机的YAW 不是一个坐标系的，需要加上 kImuCoordinateTran 的值来修正*/
-        Flowable.combineLatest(RxUtil.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.LEFT_OR_MAIN), this),
-                RxUtil.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
-                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees0Processor::onNext);
+        // FlyMacro change: through djiSdkModel, so demo mode can answer.
+        addDisposable(Flowable.combineLatest(djiSdkModel.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.LEFT_OR_MAIN), this),
+                djiSdkModel.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
+                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees0Processor::onNext));
 
-        Flowable.combineLatest(RxUtil.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.RIGHT), this),
-                RxUtil.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
-                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees1Processor::onNext);
+        addDisposable(Flowable.combineLatest(djiSdkModel.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.RIGHT), this),
+                djiSdkModel.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
+                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees1Processor::onNext));
 
-        Flowable.combineLatest(RxUtil.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.UP), this),
-                RxUtil.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
-                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees2Processor::onNext);
+        addDisposable(Flowable.combineLatest(djiSdkModel.addListener(KeyTools.createKey(GimbalKey.KeyGimbalAttitude, ComponentIndexType.UP), this),
+                djiSdkModel.addListener(KeyTools.createKey(FlightControllerKey.KeyImuCoordinateTran), this),
+                (attitude, aDouble) -> attitude.getYaw() + aDouble * RAD_TO_DEG).subscribe(gimbalYawInDegrees2Processor::onNext));
 
         gimbalYawInDegreesProcessorList.add(gimbalYawInDegrees0Processor);
         gimbalYawInDegreesProcessorList.add(gimbalYawInDegrees1Processor);

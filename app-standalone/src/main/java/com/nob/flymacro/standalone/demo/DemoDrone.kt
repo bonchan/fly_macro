@@ -229,6 +229,8 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         publish(FlightControllerKey.KeyGPSSignalLevel, GPSSignalLevel.LEVEL_5)
         publish(FlightControllerKey.KeyLowBatteryWarningThreshold, 30)
         publish(FlightControllerKey.KeySeriousLowBatteryWarningThreshold, 15)
+        // The compass does not show where the camera looks until it has this correction.
+        publish(FlightControllerKey.KeyImuCoordinateTran, 0.0)
         publish(AirLinkKey.KeyUpLinkQuality, 100)
         publish(AirLinkKey.KeyDownLinkQuality, 100)
         publish(AirLinkKey.KeyLinkSignalQuality, 100)

@@ -13,6 +13,7 @@ Each one has a `FlyMacro change` or `FlyMacro addition` comment in the code.
 | `core/base/DJISDKModel` | Passes every call to a `DroneSource` | Demo mode can answer instead of a drone |
 | `core/base/DroneSource`, `RealDroneSource` | New. The second one holds DJI's original calls | Same |
 | `core/widget/gpssignal/GPSSignalWidgetModel` | Two values go through `DJISDKModel` | It went around it, so demo mode could not answer |
+| `core/ui/hsi/HSIWidgetModel` | The camera's direction goes through `DJISDKModel` | Same |
 | `visualcamera/zoom/FocalZoomWidgetViewModel` | Zoom goes through `DJISDKModel` | Same |
 | `core/widget/systemstatus/SystemStatusWidgetModel` | Ignores the real status in demo mode | It would always say "disconnected" |
 | `core/widget/battery/BatteryInfoWidgetModel` | `reset()` no longer says "disconnected" | The battery page of the menu froze the app |
