@@ -29,10 +29,16 @@ Package `com.nob.flymacro.core`:
 - `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
 - `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
 - `macro/CrossLine`: crosses a line and turns 180 degrees. Works out the distance from the laser and the camera's tilt.
-- `macro/FollowLine`: flies along the line the pilot selected, as far to its side as the drone is at the start. It goes
-  where the nose leans, and stops at the longest flight or at a corner that is too sharp.
-- `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, `LineMap`
-  knows what is hidden and selected, and `LineServer` with `page.html` (in `resources`) is the web page to manage them.
+- `macro/FollowLine`: flies along the line the pilot selected, as far to its side as the drone is at the start. First it
+  turns the nose, ahead by default. It goes the way the photos were taken (`lines/Travel`), or where the nose leans
+  without photos. It stops at the longest flight or at a corner that is too sharp.
+- `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
+  knows what is hidden and selected. Selecting a line forgets the direction.
+- `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo
+  inspects the piece of line next to the drone, wherever the camera looks. `InspectionFolder` keeps each one in a text
+  file that only grows, so there is no database. `Reports` makes the Excel and KML exports, `Workbook` writes Excel files.
+- `web/`: `WebServer` and `page.html` (in `resources`), to manage lines and inspections from a computer. Open pages
+  hear about changes and about the end through `/api/changes`.
 
 To add a macro: write its class with a companion that is its `MacroType`, like `CrossLine`, and add it to `MacroCatalog`.
 The manager, the buttons and the saved settings pick it up from there. Never change the id of a macro or a setting.
@@ -53,9 +59,13 @@ Package `com.nob.flymacro.standalone`:
   (`MacroPreferences`).
 - `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
   the camera's laser. Macros only fly in demo mode for now.
-- `lines/`: `LineStore` keeps the lines and what the pilot chose. `LinesActivity` shows and hides them, and runs the web
-  page, which stops when the pilot leaves that screen, after 10 minutes without use, or if the drone flies.
-- `flight/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped.
+- `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
+  photo, because DJI reports every file of it, and the last one again when the drone connects.
+- `lines/`: `LineStore` keeps the lines and what the pilot chose, and `InspectionStore` the inspections and which one gets
+  the photos. `LinesActivity` manages both, and runs the web page, which stops when the pilot leaves that screen, after
+  10 minutes without use, or if the drone flies.
+- `flight/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped. Arrows
+  show the direction, and green is what the inspection in use has done.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoLandscape` is the power line
   that the demo video draws and the demo laser measures: the selected line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
@@ -132,22 +142,25 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
-buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files
-with a web page to manage them, and two macros in demo mode: cross and turn 180, and follow a line. Not flown or tried with a real drone yet, the laser included. No stick control of
-a real drone yet.
+buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files,
+inspections with their progress, a web page to manage both, and two macros in demo mode: cross and turn 180, and follow a
+line. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
-About the KML files:
+About the lines and inspections:
 - Only heights with `altitudeMode` absolute count. They are above sea level, so `FollowLine` only compares them with each
   other. Without them the drone stays level, whatever the ground does.
 - The app does not know how high the drone is above the wires, so `FollowLine` asks for distance to the side.
 - It does not check whether other lines cross the route.
+- Demo photos only count in inspections made in demo mode, and real ones in the others. Keep it that way.
 - The web page has no encryption: the code keeps people out, but whoever controls the network can read what is sent.
 
 Known limits of the flight screen:
 - The map needs internet, except for places already seen. It has no satellite images yet.
 - DJI's kit has no gallery, waypoint planning, laser rangefinder or thermal palettes, unlike DJI Pilot.
+
+Check with a real drone: that every photo counts once in the inspection, also in interval mode.
 
 Test before any real flight: what the drone does if the link drops or the app crashes during a macro, and
 whether moving the sticks or pressing pause really gives control back on the M300.

@@ -6,6 +6,7 @@ import com.nob.flymacro.core.drone.LocalPoint
 import com.nob.flymacro.core.drone.MoveCommand
 import com.nob.flymacro.core.drone.SimulatedDrone
 import com.nob.flymacro.core.drone.Sticks
+import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -46,12 +47,15 @@ class FollowLineTest {
 
     private fun PowerLine.local() = points.map(home::toLocal).map { it.copy(upM = it.upM - 270) }
 
-    private fun plan(line: PowerLine?, values: SettingValues = SettingValues()) =
-        FollowLine.plan(Situation(drone.state, line), values)
+    private fun nose(option: String) =
+        SettingValues(mapOf("nose" to FollowLine.NOSE.options.indexOf(option).also { assertTrue(it >= 0) }.toDouble()))
+
+    private fun plan(line: PowerLine?, values: SettingValues = SettingValues(), direction: Direction? = null) =
+        FollowLine.plan(Situation(drone.state, line, direction), values)
 
     /** Flies to the end and returns the closest the drone came to [line]. */
-    private fun follow(line: PowerLine, values: SettingValues = SettingValues()): Double {
-        val plan = plan(line, values)
+    private fun follow(line: PowerLine, values: SettingValues = SettingValues(), direction: Direction? = null): Double {
+        val plan = plan(line, values, direction)
         assertTrue("$plan", plan is MacroPlan.Ready)
         runner.start((plan as MacroPlan.Ready).macro)
         var closest = Double.MAX_VALUE
@@ -79,7 +83,7 @@ class FollowLineTest {
         val heading = drone.headingDeg
         val away = hypot(60.0 - north, height - 28.0)
 
-        val closest = follow(line(LocalPoint(60.0, 0.0, 28.0), LocalPoint(60.0, 120.0, 28.0)))
+        val closest = follow(line(LocalPoint(60.0, 0.0, 28.0), LocalPoint(60.0, 120.0, 28.0)), nose("As it is"))
 
         assertEquals(120.0, drone.eastM, 0.5)
         assertEquals(north, drone.northM, 0.3)
@@ -110,7 +114,7 @@ class FollowLineTest {
             )
             val away = hypot(test.drone.northM, test.drone.heightM - 28.0)
             val heading = test.drone.headingDeg
-            val closest = test.follow(line)
+            val closest = test.follow(line, nose("As it is"))
             assertEquals("side $side", away, closest, 1.0)
             assertEquals("nose turned with the line", heading - 20.0, test.drone.headingDeg, 2.0)
             assertEquals("ends next to the last point", away, test.distanceTo(line.local()), 0.7)
@@ -125,10 +129,61 @@ class FollowLineTest {
         assertEquals(80.0, drone.eastM, 0.5)
         assertEquals(MacroPlan.NotReady("The line ends here. Turn the nose to go back"), plan(line))
         turnTo(0.0)
-        assertEquals(MacroPlan.NotReady("Turn the nose a bit to the side you want to go"), plan(line))
+        val how = "Take photos along the line, or turn the nose a bit to the side you want to go"
+        assertEquals(MacroPlan.NotReady(how), plan(line))
         turnTo(-45.0)
         follow(line)
         assertEquals(0.0, drone.eastM, 0.5)
+    }
+
+    @Test
+    fun `goes the way of the photos, whatever the nose does`() {
+        val line = line(LocalPoint(60.0, -80.0, 28.0), LocalPoint(60.0, 80.0, 28.0))
+        hover(30.0, 0.0, 36.0)
+        assertTrue((plan(line, direction = Direction.BACK) as MacroPlan.Ready).summary.startsWith("80 m west"))
+        follow(line, direction = Direction.BACK)
+        assertEquals(-80.0, drone.eastM, 0.5)
+        val over = MacroPlan.NotReady("The line ends here. Select it again to go back")
+        assertEquals(over, plan(line, direction = Direction.BACK))
+        turnTo(0.0)
+        follow(line, direction = Direction.FORTH)
+        assertEquals(80.0, drone.eastM, 0.5)
+    }
+
+    @Test
+    fun `turns the nose in its place and then flies`() {
+        val line = line(LocalPoint(60.0, -80.0, 28.0), LocalPoint(60.0, 80.0, 28.0))
+        val expected = mapOf(
+            ("Ahead" to Direction.FORTH) to 90.0, ("Ahead" to Direction.BACK) to 270.0,
+            ("At the line" to Direction.FORTH) to 0.0, ("At the line" to Direction.BACK) to 0.0,
+        )
+        for ((case, headingDeg) in expected) {
+            val test = FollowLineTest()
+            test.hover(30.0, 0.0, 36.0)
+            val plan = test.plan(line, nose(case.first), case.second) as MacroPlan.Ready
+            val start = test.drone.run { hypot(northM, eastM) }
+            test.runner.start(plan.macro)
+            assertEquals("Turning the nose", plan.macro.doing)
+            var moved = 0.0
+            while (true) {
+                val move = test.runner.next(test.drone.state, Sticks()) ?: break
+                val isTurning = plan.macro.doing == "Turning the nose"
+                test.drone.step(move.command, 50)
+                if (isTurning) moved = maxOf(moved, abs(test.drone.run { hypot(northM, eastM) } - start))
+                if (!isTurning) assertEquals("$case", 0.0, turnBetween(headingDeg, test.drone.headingDeg), 2.0)
+            }
+            assertEquals(MacroStatus.Ended(FollowLine, null), test.status)
+            assertTrue("$case moved $moved m while turning", moved < 0.3)
+            assertEquals(80.0, abs(test.drone.eastM), 0.5)
+        }
+    }
+
+    @Test
+    fun `looks at a line to the south from its other side`() {
+        hover(30.0, 0.0, 36.0)
+        follow(line(LocalPoint(0.0, 0.0, 28.0), LocalPoint(0.0, 80.0, 28.0)), nose("At the line"))
+        assertEquals(180.0, drone.headingDeg, 2.0)
+        assertEquals(80.0, drone.eastM, 0.5)
     }
 
     @Test

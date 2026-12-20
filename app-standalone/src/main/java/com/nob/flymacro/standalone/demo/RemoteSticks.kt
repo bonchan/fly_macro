@@ -22,6 +22,9 @@ interface StickSource {
     /** Called when the pilot presses the pause button. */
     var onPause: () -> Unit
 
+    /** Called when the pilot presses the photo button. */
+    var onShutter: () -> Unit
+
     fun stop()
 }
 
@@ -46,6 +49,9 @@ class RemoteSticks : StickSource {
     @Volatile
     override var onPause: () -> Unit = {}
 
+    @Volatile
+    override var onShutter: () -> Unit = {}
+
     init {
         listen(RemoteControllerKey.KeyStickLeftHorizontal) { update { copy(leftHorizontal = it.toShare()) } }
         listen(RemoteControllerKey.KeyStickLeftVertical) { update { copy(leftVertical = it.toShare()) } }
@@ -54,6 +60,7 @@ class RemoteSticks : StickSource {
         listen(RemoteControllerKey.KeyLeftDial) { tiltDial = it.toShare() }
         listen(RemoteControllerKey.KeyRightDial) { turnDial = it.toShare() }
         listen(RemoteControllerKey.KeyPauseButtonDown) { if (it == true) onPause() }
+        listen(RemoteControllerKey.KeyShutterButtonDown) { if (it == true) onShutter() }
         listen(RemoteControllerKey.KeyControlMode) {
             mode = when (it) {
                 ControlMode.JP -> StickMode.MODE_1

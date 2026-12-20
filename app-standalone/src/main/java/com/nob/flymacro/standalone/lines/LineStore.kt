@@ -5,9 +5,9 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.nob.flymacro.core.lines.LineFile
 import com.nob.flymacro.core.lines.LineFolder
-import com.nob.flymacro.core.lines.LineLibrary
 import com.nob.flymacro.core.lines.LineMap
 import com.nob.flymacro.core.lines.UnreadableFile
+import com.nob.flymacro.core.web.LineLibrary
 import com.nob.flymacro.standalone.demo.DemoMode
 import java.io.File
 import java.io.IOException

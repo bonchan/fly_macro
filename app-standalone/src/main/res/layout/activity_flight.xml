@@ -187,6 +187,31 @@
             tools:text="28.3 m\nCross + 180: 52 m, 11 m above"
             tools:visibility="visible" />
 
+        <!-- The inspection that gets the photos. Next to the small video, and below the camera's settings. -->
+        <TextView
+            android:id="@+id/inspection_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="160dp"
+            android:layout_marginTop="46dp"
+            android:background="@drawable/button_view_background"
+            android:ellipsize="middle"
+            android:maxWidth="250dp"
+            android:maxLines="2"
+            android:minHeight="32dp"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/panel_top_bar"
+            tools:text="Red norte · 43 % · 25 photos"
+            tools:visibility="visible" />
+
         <!-- Only with the large map. Below the demo banner, and above the macro buttons on a small screen. -->
         <LinearLayout
             android:id="@+id/map_buttons"

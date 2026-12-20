@@ -60,4 +60,43 @@ class LineMapTest {
         assertEquals("hidden ones do not count", south, map.show("north", false).nearest(-38.94927, -68.055, withinM = 100.0))
         assertNull("past the end", map.nearest(-38.949, -68.048, withinM = 100.0))
     }
+
+    @Test
+    fun `shows only the lines of an inspection`() {
+        val only = map.show(first.towersId, false).show("south", false).copy(showLines = false).showOnly(setOf("south", "gone"))
+        assertEquals(listOf(south), only.lines)
+        assertEquals("towers stay as they were", listOf("U"), only.towers.map { it.name })
+    }
+
+    /** Takes photos 30 m to the south of the line, at these distances from its start. */
+    private fun LineMap.withPhotos(vararg eastM: Int) = eastM.fold(this) { map, m ->
+        map.withPhotoAt(-38.94927, -68.06 + m / 86_580.0)
+    }
+
+    @Test
+    fun `learns from the photos which way the pilot goes`() {
+        val chosen = map.toggle(north)
+        fun directionAfter(vararg eastM: Int) = chosen.withPhotos(*eastM).travel.direction
+        assertNull(directionAfter())
+        assertNull("one photo tells nothing", directionAfter(100))
+        assertNull("several of the same tower neither", directionAfter(100, 103, 98))
+        assertEquals(Direction.FORTH, directionAfter(100, 103, 106))
+        assertEquals(Direction.BACK, directionAfter(100, 90))
+        assertEquals("a step back to repeat one", Direction.FORTH, directionAfter(100, 200, 185, 190))
+        assertEquals("really going back", Direction.BACK, directionAfter(100, 200, 185, 175))
+        assertEquals("and forth again", Direction.FORTH, directionAfter(200, 100, 50, 60, 71))
+    }
+
+    @Test
+    fun `selecting a line forgets the direction`() {
+        val going = map.toggle(north).withPhotos(100, 200)
+        assertEquals(Direction.FORTH, going.travel.direction)
+        assertEquals("hiding another line does not", Direction.FORTH, going.show("other", false).travel.direction)
+        assertNull(going.toggle(south).travel.direction)
+        assertNull("the same one again", going.toggle(north).toggle(north).travel.direction)
+
+        assertNull("no line selected", map.withPhotos(100, 200).travel.direction)
+        val far = map.toggle(other).withPhotos(100, 200)
+        assertNull("photos of another line", far.travel.direction)
+    }
 }

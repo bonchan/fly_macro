@@ -1,5 +1,14 @@
-package com.nob.flymacro.core.lines
+package com.nob.flymacro.core.web
 
+import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.core.inspection.Inspection
+import com.nob.flymacro.core.inspection.Inspections
+import com.nob.flymacro.core.inspection.Photo
+import com.nob.flymacro.core.inspection.Shot
+import com.nob.flymacro.core.lines.LineFolder
+import com.nob.flymacro.core.lines.LineMap
+import com.nob.flymacro.core.lines.UnreadableFile
+import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -20,7 +29,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /** Talks to the server as a browser would. */
-class LineServerTest {
+class WebServerTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
@@ -51,7 +60,31 @@ class LineServerTest {
             map = change(map)
         }
     }
-    private val server = LineServer(InetAddress.getByName("127.0.0.1"), library, wrongCodeWaitMs = 50)
+    private val inspectionLibrary = object : InspectionLibrary {
+        @Volatile
+        override var inspections = Inspections()
+
+        override fun create(name: String, photoCoversM: Double): String? {
+            if (library.map.lines.isEmpty()) return "Show the lines first"
+            val new = Inspection("${inspections.all.size + 1}", name, 0, false, photoCoversM, library.map.lines)
+            inspections = Inspections(listOf(new) + inspections.all, new.id)
+            return null
+        }
+
+        override fun use(id: String?) {
+            inspections = inspections.copy(currentId = id)
+        }
+
+        override fun setPhotoCovers(id: String, photoCoversM: Double): String? {
+            inspections = inspections.with(inspections.all.first { it.id == id }.copy(photoCoversM = photoCoversM))
+            return null
+        }
+
+        override fun delete(id: String) {
+            inspections = inspections.copy(all = inspections.all.filter { it.id != id })
+        }
+    }
+    private val server = WebServer(InetAddress.getByName("127.0.0.1"), library, inspectionLibrary, wrongCodeWaitMs = 50)
     private var cookie: String? = null
 
     private val kml = "<kml><Placemark><name>L \"1\"</name><LineString><coordinates>-68,-38 -68.01,-38</coordinates></LineString>" +
@@ -89,23 +122,27 @@ class LineServerTest {
 
         library.save("a.kml", kml.byteInputStream())
         fun closed() = listOf(
-            ask("GET", "/api/map"),
+            ask("GET", "/api/state"),
             ask("GET", "/api/files/a.kml"),
             ask("PUT", "/api/files/b.kml", kml),
             ask("DELETE", "/api/files/a.kml"),
             ask("PUT", "/api/shown?what=lines&on=false"),
+            ask("GET", "/api/changes"),
+            ask("POST", "/api/inspections?name=a"),
+            ask("GET", "/api/inspections/1/excel"),
         ).map { it.status }
-        assertEquals(List(5) { 401 }, closed())
+        assertEquals(List(8) { 401 }, closed())
         cookie = "flymacro=guess"
-        assertEquals(List(5) { 401 }, closed())
+        assertEquals(List(8) { 401 }, closed())
+        assertTrue(inspectionLibrary.inspections.all.isEmpty())
         assertEquals("a.kml", library.map.files.single().name)
         assertTrue(library.map.showLines)
 
         val wrong = if (server.code == "000000") "111111" else "000000"
         assertEquals(403, ask("POST", "/api/login", wrong).status)
-        assertEquals(401, ask("GET", "/api/map").status)
+        assertEquals(401, ask("GET", "/api/state").status)
         logIn()
-        assertEquals(200, ask("GET", "/api/map").status)
+        assertEquals(200, ask("GET", "/api/state").status)
     }
 
     @Test
@@ -115,7 +152,7 @@ class LineServerTest {
         assertEquals(200, ask("PUT", path, kml).status)
         val file = library.map.files.single()
         assertEquals("Línea +1.kml", file.name)
-        val text = ask("GET", "/api/map").text
+        val text = ask("GET", "/api/state").text
         for (part in listOf("\"name\":\"L \\\"1\\\"\"", "\"count\":1", "\"lengthM\":877")) assertTrue(text, text.contains(part))
 
         val id = URLEncoder.encode(file.lines.single().id, "UTF-8").replace("+", "%20")
@@ -129,6 +166,75 @@ class LineServerTest {
         assertEquals(200, ask("DELETE", path).status)
         assertTrue(library.map.files.isEmpty())
         assertEquals(404, ask("GET", path).status)
+    }
+
+    @Test
+    fun `starts, changes, exports and deletes inspections`() {
+        logIn()
+        val unready = ask("POST", "/api/inspections?name=a")
+        assertEquals(422 to "Show the lines first", unready.status to unready.text)
+        ask("PUT", "/api/files/a.kml", kml)
+        assertEquals(200, ask("POST", "/api/inspections?name=Red%20%C3%B1%2F1&covers=35").status)
+        val new = inspectionLibrary.inspections.current!!
+        assertEquals("Red ñ/1" to 35.0, new.name to new.photoCoversM)
+        assertEquals(1, new.lines.size)
+        ask("POST", "/api/inspections?name=b&covers=-3")
+        assertEquals("a strange value is not used", 20.0, inspectionLibrary.inspections.current!!.photoCoversM, 0.0)
+
+        val photo = Photo(Shot(0, GeoPoint(-38.0, -68.005, 40.0)), new.lines.single().id, 400.0)
+        inspectionLibrary.inspections = inspectionLibrary.inspections.with(new.copy(photos = listOf(photo)))
+        val text = ask("GET", "/api/state").text
+        for (part in listOf("\"percent\":3", "\"doneM\":35", "\"isCurrent\":true", "\"shownLines\":1")) assertTrue(text, text.contains(part))
+
+        ask("PUT", "/api/inspections/1?covers=100")
+        assertEquals(11, inspectionLibrary.inspections.all.last().percent)
+        assertEquals(400, ask("PUT", "/api/inspections/1?covers=much").status)
+        ask("PUT", "/api/inspections/1?current=true")
+        assertEquals("1", inspectionLibrary.inspections.currentId)
+        ask("PUT", "/api/inspections/1?current=false")
+        assertEquals(null, inspectionLibrary.inspections.currentId)
+
+        assertEquals("PK", ask("GET", "/api/inspections/1/excel").text.take(2))
+        assertTrue(ask("GET", "/api/inspections/1/kml").text.contains("<name>Red ñ/1, 11 %</name>"))
+        assertEquals(404, ask("GET", "/api/inspections/9/excel").status)
+        assertEquals(200, ask("DELETE", "/api/inspections/1").status)
+        assertEquals(listOf("2"), inspectionLibrary.inspections.all.map { it.id })
+        assertEquals(404, ask("DELETE", "/api/inspections/1").status)
+    }
+
+    /** The next event, as its name and its text. */
+    private fun BufferedReader.event(): Pair<String, String> {
+        val rows = generateSequence { readLine() }.takeWhile { it.isNotEmpty() }.toList()
+        fun value(name: String) = rows.find { it.startsWith("$name: ") }?.removePrefix("$name: ")
+        return (value("event") ?: "message") to value("data").orEmpty()
+    }
+
+    @Test
+    fun `an open page hears about changes and about the end`() {
+        logIn()
+        val connection = URI(server.url + "/api/changes").toURL().openConnection() as HttpURLConnection
+        connection.setRequestProperty("Cookie", cookie)
+        connection.readTimeout = 10_000
+        val usedNs = server.lastUsedNs
+        connection.inputStream.bufferedReader().use { changes ->
+            fun shown() = Regex("\"version\":(\\d+)").find(ask("GET", "/api/state").text)!!.groupValues[1]
+            assertEquals("message" to shown(), changes.event())
+
+            library.update { it.copy(showTowers = false) }
+            val (_, version) = changes.event()
+            assertEquals("the page gets what changed", shown(), version)
+            inspectionLibrary.use("3")
+            assertNotEquals(version, changes.event().second)
+
+            val before = server.lastUsedNs
+            assertTrue("a sign of life", changes.event().first == "message")
+            assertEquals("an open page is not use", before, server.lastUsedNs)
+            assertTrue(before > usedNs)
+
+            server.stop()
+            assertEquals("closed" to "", changes.event())
+            assertEquals(null, changes.readLine())
+        }
     }
 
     @Test
@@ -187,7 +293,7 @@ class LineServerTest {
         }
         assertEquals(200, ask("GET", "/").status)
 
-        val second = LineServer(InetAddress.getByName("127.0.0.1"), library)
+        val second = WebServer(InetAddress.getByName("127.0.0.1"), library, inspectionLibrary)
         assertNotEquals("uses another port", server.url, second.url)
         second.stop()
 

@@ -29,8 +29,10 @@ import dji.sdk.keyvalue.value.camera.CameraStorageInfos
 import dji.sdk.keyvalue.value.camera.CameraStorageLocation
 import dji.sdk.keyvalue.value.camera.CameraType
 import dji.sdk.keyvalue.value.camera.CameraVideoStreamSourceType
+import dji.sdk.keyvalue.value.camera.GeneratedMediaFileInfo
 import dji.sdk.keyvalue.value.camera.LaserMeasureInformation
 import dji.sdk.keyvalue.value.camera.LaserMeasureState
+import dji.sdk.keyvalue.value.camera.MediaFileType
 import dji.sdk.keyvalue.value.camera.SDCardLoadState
 import dji.sdk.keyvalue.value.camera.ZoomRatiosRange
 import dji.sdk.keyvalue.value.common.Attitude
@@ -112,6 +114,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
     fun start(sticks: StickSource) {
         this.sticks = sticks
         sticks.onPause = { stopMacro("you pressed pause") }
+        sticks.onShutter = { onThread(::takePhoto).subscribe({}, { Log.w(TAG, "No photo: $it") }) }
         thread.execute { logErrors(::publishFixedValues) }
         thread.scheduleWithFixedDelay({ logErrors { step(sticks) } }, 0, STEP_MS, TimeUnit.MILLISECONDS)
     }
@@ -163,10 +166,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         action(FlightControllerKey.KeyStopAutoLanding) { flight.cancel() },
         action(FlightControllerKey.KeyStartGoHome) { flight.returnHome() },
         action(FlightControllerKey.KeyStopGoHome) { flight.cancel() },
-        action(CameraKey.KeyStartShootPhoto) {
-            publish(CameraKey.KeyIsShootingPhoto, true)
-            thread.schedule({ publish(CameraKey.KeyIsShootingPhoto, false) }, PHOTO_MS, TimeUnit.MILLISECONDS)
-        },
+        action(CameraKey.KeyStartShootPhoto, ::takePhoto),
         action(CameraKey.KeyStopShootPhoto) { publish(CameraKey.KeyIsShootingPhoto, false) },
         action(CameraKey.KeyStartRecord) {
             recordingMs = 0
@@ -175,6 +175,24 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         },
         action(CameraKey.KeyStopRecord) { publish(CameraKey.KeyIsRecording, false) },
     )
+
+    private var photos = 0
+
+    private fun takePhoto() {
+        if (read(CameraKey.KeyIsShootingPhoto) == true) return
+        publish(CameraKey.KeyIsShootingPhoto, true)
+        thread.schedule({ logErrors(::savePhoto) }, PHOTO_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun savePhoto() {
+        publish(CameraKey.KeyIsShootingPhoto, false)
+        photos++
+        val file = GeneratedMediaFileInfo()
+        file.type = MediaFileType.JPEG
+        file.index = photos
+        file.file_no = photos
+        publish(CameraKey.KeyNewlyGeneratedMediaFile, file)
+    }
 
     //endregion
 

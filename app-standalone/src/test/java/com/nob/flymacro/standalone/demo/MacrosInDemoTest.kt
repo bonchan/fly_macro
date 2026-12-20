@@ -90,6 +90,6 @@ class MacrosInDemoTest {
         assertEquals("the nose leans east, to the last tower", 480.0, drone.eastM, 1.0)
         assertEquals(toLineM, 60.0 - drone.northM, 1.5)
         assertEquals(before.heightM, drone.heightM, 1.5)
-        assertEquals(before.headingDeg, drone.headingDeg, 2.0)
+        assertEquals("looks ahead", 90.0, drone.headingDeg, 2.0)
     }
 }

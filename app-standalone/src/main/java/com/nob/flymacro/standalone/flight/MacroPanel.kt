@@ -87,8 +87,10 @@ class MacroPanel(
         refresh()
     }
 
-    private fun plan(demo: DemoDrone, type: MacroType): MacroPlan =
-        type.plan(Situation(demo.state, LineStore.map.selected), preferences.valuesOf(type))
+    private fun plan(demo: DemoDrone, type: MacroType): MacroPlan {
+        val lines = LineStore.map
+        return type.plan(Situation(demo.state, lines.selected, lines.travel.direction), preferences.valuesOf(type))
+    }
 
     fun refresh() {
         val status = demo?.macroStatus

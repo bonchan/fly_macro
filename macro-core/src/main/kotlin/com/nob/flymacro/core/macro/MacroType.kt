@@ -1,6 +1,7 @@
 package com.nob.flymacro.core.macro
 
 import com.nob.flymacro.core.drone.DroneState
+import com.nob.flymacro.core.lines.Direction
 import com.nob.flymacro.core.lines.PowerLine
 
 /** The macros of the app. To add one, write its class and add it here: the manager and the buttons read this list. */
@@ -28,8 +29,9 @@ interface MacroType {
  * Everything a macro can base its plan on.
  *
  * @property line the one the pilot selected on the map
+ * @property direction the way the pilot goes along it, once the photos tell
  */
-data class Situation(val drone: DroneState, val line: PowerLine? = null)
+data class Situation(val drone: DroneState, val line: PowerLine? = null, val direction: Direction? = null)
 
 sealed interface MacroPlan {
     /** [summary] tells the pilot what will happen, for example "64 m, 13 m above". Fly [macro] only once. */
@@ -38,7 +40,10 @@ sealed interface MacroPlan {
     data class NotReady(val reason: String) : MacroPlan
 }
 
-/** A number the pilot can change. [id] is saved, so never change it. */
+/**
+ * A number the pilot can change, or one of several [options]. [id] is saved, so never change it. An option is saved as its
+ * position, so only add new ones at the end.
+ */
 data class Setting(
     val id: String,
     val name: String,
@@ -47,6 +52,7 @@ data class Setting(
     val min: Double,
     val max: Double,
     val step: Double,
+    val options: List<String> = emptyList(),
 ) {
     init {
         require(default in min..max && step > 0) { "Wrong setting: $this" }
@@ -55,7 +61,13 @@ data class Setting(
     /** A value that is safe to use, whatever was saved. */
     fun clean(value: Double?): Double = if (value == null || !value.isFinite()) default else value.coerceIn(min, max)
 
-    fun describe(value: Double): String = "${if (value % 1.0 == 0.0) value.toInt() else value} $unit"
+    fun describe(value: Double): String =
+        options.getOrNull(value.toInt()) ?: "${if (value % 1.0 == 0.0) value.toInt() else value} $unit"
+
+    companion object {
+        fun choice(id: String, name: String, options: List<String>, default: Int) =
+            Setting(id, name, "", default.toDouble(), min = 0.0, max = options.lastIndex.toDouble(), step = 1.0, options)
+    }
 }
 
 /** The values chosen for a macro, by the id of the setting. Without one, it is the default. */

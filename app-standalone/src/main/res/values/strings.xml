@@ -34,7 +34,7 @@
     <string name="lines">Lines</string>
     <string name="lines_and_towers">Lines and towers</string>
     <string name="share">Manage from a computer</string>
-    <string name="share_explanation">Opens a web page to upload and delete KML and KMZ files. It closes when you leave this screen.</string>
+    <string name="share_explanation">Opens a web page to manage the KML and KMZ files and the inspections. It closes when you leave this screen.</string>
     <string name="share_how">Open this address on a computer in the same network, and type the code.</string>
     <string name="share_code">Code: %1$s</string>
     <string name="share_no_network">Connect the controller to a Wi-Fi network first.</string>
@@ -56,6 +56,38 @@
     <string name="delete_item">Delete %1$s</string>
     <string name="delete_question">Delete “%1$s” from the controller?</string>
     <string name="cancel">Cancel</string>
+
+    <!-- Inspections -->
+    <string name="inspections">Inspections</string>
+    <string name="inspections_help">Check the one that gets the photos. The map then shows its lines.</string>
+    <string name="files">Files</string>
+    <string name="files_help">Check what the map shows. Tap a line to select it.</string>
+    <string name="new_inspection">New inspection</string>
+    <string name="new_inspection_help">It gets the lines that the map shows now.</string>
+    <plurals name="inspection_about">
+        <item quantity="one">Gets %1$d line, the one that the map shows now. Every photo marks the piece of line next to the drone as inspected.</item>
+        <item quantity="other">Gets %1$d lines, those that the map shows now. Every photo marks the piece of line next to the drone as inspected.</item>
+    </plurals>
+    <string name="inspection_name">Name</string>
+    <string name="photo_covers">Each photo covers</string>
+    <string name="photo_covers_help">Metres of line, half to each side of the drone</string>
+    <string name="metres_unit">m</string>
+    <string name="create">Create</string>
+    <string name="use_item">Use %1$s</string>
+    <string name="inspection_in_use">In use</string>
+    <string name="inspection_demo">Demo</string>
+    <string name="inspection_done">%1$d %% of %2$s</string>
+    <plurals name="photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="delete_inspection_question">Delete “%1$s” and its progress from the controller? The photos stay on the drone.</string>
+    <string name="inspection_now">%1$s · %2$d %% · %3$s</string>
+    <string name="inspection_is_real">%1$s: demo photos do not count here</string>
+    <string name="inspection_is_demo">%1$s: only demo photos count here</string>
+    <string name="photo_too_far">Too far from the lines: this photo does not count</string>
+    <string name="photo_not_saved">The photo could not be added to the inspection. Is there room on the controller?</string>
+    <string name="photo_without_position">The drone does not know where it is: this photo does not count</string>
 
     <!-- Hidden settings -->
     <string name="hidden_settings">Hidden settings</string>

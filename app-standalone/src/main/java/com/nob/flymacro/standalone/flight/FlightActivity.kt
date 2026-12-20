@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -31,6 +32,8 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nob.flymacro.core.inspection.Inspections
+import com.nob.flymacro.core.inspection.Shot
 import com.nob.flymacro.core.lines.LineMap
 import com.nob.flymacro.core.lines.PowerLine
 import com.nob.flymacro.standalone.BuildConfig
@@ -42,6 +45,7 @@ import com.nob.flymacro.standalone.demo.DemoVideoView
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.toCamera
+import com.nob.flymacro.standalone.lines.InspectionStore
 import com.nob.flymacro.standalone.lines.LineStore
 import com.nob.flymacro.standalone.lines.LinesActivity
 import dji.sdk.keyvalue.value.common.CameraLensType
@@ -103,6 +107,7 @@ class FlightActivity : AppCompatActivity() {
     private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
     private val centreMap by lazy { findViewById<View>(R.id.centre_map) }
     private val goToLine by lazy { findViewById<View>(R.id.go_to_line) }
+    private val inspectionText by lazy { findViewById<TextView>(R.id.inspection_text) }
     private val viewButtons by lazy { findViewById<LinearLayout>(R.id.view_buttons) }
     private val situation by lazy { findViewById<HorizontalSituationIndicatorWidget>(R.id.widget_horizontal_situation_indicator) }
     private val fpvDisplay by lazy { findViewById<PrimaryFlightDisplayWidget>(R.id.widget_fpv_flight_display_widget) }
@@ -126,6 +131,7 @@ class FlightActivity : AppCompatActivity() {
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
     private val linesOnMap by lazy { LinesOnMap(map, ::select) }
     private val macros by lazy { MacroPanel(this, demo, hasSideButtons) }
+    private lateinit var photos: PhotoWatcher
     private var lens = CameraLensType.UNKNOWN
     private var mapIsLarge = false
     private var mapFollowsDrone = true
@@ -164,6 +170,7 @@ class FlightActivity : AppCompatActivity() {
         setUpVideo()
         setUpMap()
         setUpPanels()
+        photos = PhotoWatcher(::onPhoto)
         placeMapAndVideo()
         refresh()
 
@@ -179,6 +186,7 @@ class FlightActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DemoMode.drone.collect { if (it !== demo) leaveDemo() } }
                 launch { LineStore.changes.collect(::showLines) }
+                launch { InspectionStore.changes.collect(::showInspection) }
                 while (true) {
                     macros.refresh()
                     linesOnMap.refresh()
@@ -245,13 +253,7 @@ class FlightActivity : AppCompatActivity() {
             followDrone(false)
             linesOnMap.goToLines()
         }
-        findViewById<View>(R.id.open_lines).setOnClickListener {
-            if (macros.isRunning) {
-                macros.show(getString(R.string.stop_macro_first))
-            } else {
-                startActivity(Intent(this, LinesActivity::class.java))
-            }
-        }
+        for (id in listOf(R.id.open_lines, R.id.inspection_text)) findViewById<View>(id).setOnClickListener { openLines() }
         findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
     }
 
@@ -312,6 +314,35 @@ class FlightActivity : AppCompatActivity() {
     private fun showLines(lines: LineMap) {
         linesOnMap.show(lines)
         goToLine.isVisible = lines.lines.isNotEmpty()
+    }
+
+    private fun openLines() {
+        if (macros.isRunning) return macros.show(getString(R.string.stop_macro_first))
+        startActivity(Intent(this, LinesActivity::class.java))
+    }
+
+    private fun showInspection(inspections: Inspections) {
+        val inspection = inspections.current
+        linesOnMap.show(inspection)
+        inspectionText.isVisible = inspection != null
+        if (inspection == null) return
+        val count = resources.getQuantityString(R.plurals.photos, inspection.photos.size, inspection.photos.size)
+        inspectionText.text = when {
+            inspection.isDemo == (demo != null) -> getString(R.string.inspection_now, inspection.name, inspection.percent, count)
+            demo != null -> getString(R.string.inspection_is_real, inspection.name)
+            else -> getString(R.string.inspection_is_demo, inspection.name)
+        }
+    }
+
+    private fun onPhoto(photo: Shot?) {
+        if (photo == null) {
+            if (InspectionStore.inspections.current != null) macros.show(getString(R.string.photo_without_position))
+            return
+        }
+        LineStore.update { it.withPhotoAt(photo.position.latitude, photo.position.longitude) }
+        InspectionStore.addPhoto(photo, LineStore.map.selected?.id, isDemo = demo != null) { problem ->
+            if (!isDestroyed) macros.show(getString(problem))
+        }
     }
 
     /** The pilot tapped a line on the map. Not during a macro, which goes on along the line it started with. */
@@ -487,6 +518,7 @@ class FlightActivity : AppCompatActivity() {
         DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
         cameras.stop()
         macros.stop()
+        photos.stop()
         map.onDestroy()
         super.onDestroy()
     }

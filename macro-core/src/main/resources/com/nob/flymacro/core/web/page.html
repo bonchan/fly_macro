@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyMacro</title>
+<style>
+  :root { color-scheme: light dark; --soft: rgba(128, 128, 128, .22); --accent: #1565c0; --bad: #c62828; --done: #2e7d32; }
+  @media (prefers-color-scheme: dark) { :root { --accent: #7ab8ff; --bad: #ff8a80; --done: #66bb6a; } }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  h2 { font-size: 1.2rem; margin: 32px 0 12px; }
+  button, input { font: inherit; }
+  button { padding: 5px 14px; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #code { width: 7em; padding: 5px 10px; letter-spacing: .2em; }
+  #drop { display: block; padding: 28px 16px; border: 2px dashed var(--accent); border-radius: 12px; text-align: center; cursor: pointer; }
+  #drop.over { background: var(--soft); }
+  #choose { position: absolute; opacity: 0; pointer-events: none; }
+  #message { min-height: 1.5em; margin: 12px 0; white-space: pre-line; }
+  .bad { color: var(--bad); }
+  #types { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+  #filter { flex: 1 1 12em; min-width: 0; padding: 5px 10px; }
+  .card { border: 1px solid var(--soft); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .top b { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+  .row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; }
+  .row span { min-width: 0; overflow-wrap: anywhere; }
+  small { opacity: .75; }
+  summary { cursor: pointer; padding: 6px 0; }
+  #lost { border: 2px solid var(--bad); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+  #lost p { margin: 4px 0 0; }
+  [inert] { opacity: .4; }
+  #new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  #new-name { flex: 1 1 12em; min-width: 0; padding: 5px 10px; }
+  input[type=number] { width: 5em; padding: 5px 8px; }
+  .bar { height: 10px; border-radius: 5px; background: var(--soft); overflow: hidden; margin: 10px 0 6px; }
+  .bar div { height: 100%; background: var(--done); }
+  .tag { border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; font-size: .8rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>FlyMacro</h1>
+
+<div id="lost" role="alert" hidden>
+  <b id="lost-why"></b>
+  <p>To go on, open “Lines” on the controller and turn on “Manage from a computer”. This page comes back by itself.</p>
+</div>
+
+<form id="login" hidden>
+  <p><label for="code">Type the code that the controller shows:</label></p>
+  <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" required>
+  <button>Open</button>
+</form>
+
+<p id="message" role="status"></p>
+<div id="content" hidden>
+  <h2>Inspections</h2>
+  <form id="new">
+    <input id="new-name" maxlength="60" required aria-label="Name of the inspection">
+    <label>Each photo covers <input id="new-covers" type="number" min="1" max="1000" step="1" value="20" required> m of line</label>
+    <button>New inspection</button>
+  </form>
+  <p><small id="new-about"></small></p>
+  <div id="inspections"></div>
+
+  <h2>Lines and towers</h2>
+  <label id="drop">Drop KML or KMZ files here, or <u>choose them</u>
+    <input id="choose" type="file" accept=".kml,.kmz" multiple>
+  </label>
+  <p></p>
+  <div id="types">
+    <label><input type="checkbox" id="lines"> Show lines</label>
+    <label><input type="checkbox" id="towers"> Show towers</label>
+    <input id="filter" type="search" placeholder="Find a line" aria-label="Find a line">
+  </div>
+  <div id="files"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX = 50 * 1024 * 1024;
+/** The controller says something every 3 seconds. */
+const MAX_SILENCE_MS = 10000;
+const unfolded = new Set();
+let state = null;
+let changes = null;
+let heardAt = 0;
+let retry = null;
+
+/** Names come from the files, so they only ever go in as text. */
+function make(tag, text, props) {
+  const element = Object.assign(document.createElement(tag), props);
+  if (text != null) element.textContent = text;
+  return element;
+}
+
+function say(text, bad) {
+  $('message').textContent = text;
+  $('message').className = bad ? 'bad' : '';
+}
+
+/** Returns the answer, or null after telling what went wrong. */
+async function ask(method, path, body) {
+  let answer;
+  try {
+    answer = await fetch(path, { method, body });
+  } catch (e) {
+    lose('The controller does not answer.');
+    return null;
+  }
+  find();
+  if (answer.status === 401) {
+    enter(false);
+    return null;
+  }
+  return answer;
+}
+
+function enter(inside) {
+  $('login').hidden = inside;
+  $('content').hidden = !inside;
+  if (inside) listen();
+  else $('code').focus();
+}
+
+/** Hears from the controller when something changes there, and when it closes the page. */
+function listen() {
+  if (changes) return;
+  heardAt = Date.now();
+  changes = new EventSource('/api/changes');
+  changes.onmessage = event => {
+    heardAt = Date.now();
+    if (event.data !== String(state.version)) load();
+  };
+  changes.addEventListener('closed', () => lose('The controller closed this page.'));
+  changes.onerror = () => lose('The connection to the controller was lost.');
+}
+
+/** Dims the page and tells why, and tries again until the controller is back. */
+function lose(why) {
+  if (changes) changes.close();
+  changes = null;
+  if (retry) return;
+  retry = setInterval(load, 3000);
+  say('');
+  $('lost-why').textContent = why;
+  $('lost').hidden = false;
+  $('content').inert = $('login').inert = true;
+}
+
+function find() {
+  if (!retry) return;
+  clearInterval(retry);
+  retry = null;
+  $('lost').hidden = true;
+  $('content').inert = $('login').inert = false;
+}
+
+async function load() {
+  const answer = await ask('GET', '/api/state');
+  if (!answer || !answer.ok) return;
+  state = await answer.json();
+  enter(true);
+  draw();
+}
+
+const length = m => m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km';
+
+const setShown = (what, id, on) => change('PUT', '/api/shown?what=' + what + '&id=' + encodeURIComponent(id) + '&on=' + on);
+
+function box(name, small, shown, id) {
+  const row = make('label', null, { className: 'row' });
+  const input = make('input', null, { type: 'checkbox', checked: shown });
+  input.onchange = () => setShown('item', id, input.checked);
+  const text = make('span', name + ' ');
+  text.append(make('small', small));
+  row.append(input, text);
+  return row;
+}
+
+function draw() {
+  $('lines').checked = state.showLines;
+  $('towers').checked = state.showTowers;
+  const filter = $('filter').value.trim().toLowerCase();
+  $('files').replaceChildren(...state.files.map(file => drawFile(file, filter)));
+  if (!state.files.length) $('files').append(make('p', 'No files yet.'));
+  $('new-about').textContent = 'It gets the lines that are shown now: ' + state.shownLines + '.';
+  $('inspections').replaceChildren(...state.inspections.map(drawInspection));
+}
+
+/** Asks for a change, tells if it did not work, and shows the result. Returns whether it worked. */
+async function change(method, path) {
+  const answer = await ask(method, path);
+  if (!answer) return false;
+  if (!answer.ok) say(await answer.text(), true);
+  await load();
+  return answer.ok;
+}
+
+/** A list that stays open when the page is drawn again, and that is only filled once it is open. */
+function foldable(title, key, isOpen, fillWith) {
+  const details = make('details', null, { open: isOpen });
+  details.append(make('summary', title));
+  const fill = () => {
+    if (details.open && details.childElementCount === 1) details.append(...fillWith());
+  };
+  fill();
+  details.ontoggle = () => {
+    fill();
+    if (key) details.open ? unfolded.add(key) : unfolded.delete(key);
+  };
+  return details;
+}
+
+const photos = count => count + (count === 1 ? ' photo' : ' photos');
+
+function bar(percent) {
+  const bar = make('div', null, { className: 'bar' });
+  const done = make('div');
+  done.style.width = percent + '%';
+  bar.append(done);
+  return bar;
+}
+
+function drawInspection(inspection) {
+  const path = '/api/inspections/' + inspection.id;
+  const card = make('section', null, { className: 'card' });
+  const top = make('div', null, { className: 'top' });
+  const current = make('input', null, { type: 'checkbox', checked: inspection.isCurrent });
+  current.onchange = () => change('PUT', path + '?current=' + current.checked);
+  const use = make('label');
+  use.append(current, ' In use');
+  const remove = make('button', 'Delete', { type: 'button' });
+  remove.onclick = async () => {
+    const question = 'Delete “' + inspection.name + '” and its progress from the controller? The photos stay on the drone.';
+    if (confirm(question) && await change('DELETE', path)) say('Deleted ' + inspection.name);
+  };
+  top.append(make('b', inspection.name));
+  if (inspection.isDemo) top.append(make('span', 'Demo', { className: 'tag' }));
+  top.append(
+    use,
+    make('a', 'Excel', { href: path + '/excel', download: '' }),
+    make('a', 'Google Earth', { href: path + '/kml', download: '' }),
+    remove,
+  );
+
+  const covers = make('input', null, { type: 'number', min: 1, max: 1000, value: inspection.photoCoversM });
+  covers.onchange = () => covers.checkValidity() && covers.value && change('PUT', path + '?covers=' + covers.value);
+  const coversRow = make('label', 'Each photo covers ');
+  coversRow.append(covers, ' m of line');
+  const about = [
+    inspection.percent + ' %',
+    length(inspection.doneM) + ' of ' + length(inspection.lengthM),
+    photos(inspection.photos),
+    new Date(inspection.createdMs).toLocaleDateString(),
+  ];
+  card.append(top, bar(inspection.percent), make('p', about.join(' · ')), coversRow);
+  const key = 'inspection ' + inspection.id;
+  card.append(foldable('Lines (' + inspection.lines.length + ')', key, unfolded.has(key), () => inspection.lines.map(line => {
+    const row = make('div', null, { className: 'row' });
+    const text = make('span', line.name + ' ');
+    const more = [line.folder, line.percent + ' % of ' + length(line.lengthM), photos(line.photos)];
+    text.append(make('small', more.filter(Boolean).join(' · ')));
+    row.append(text);
+    return row;
+  })));
+  return card;
+}
+
+function drawFile(file, filter) {
+  const card = make('section', null, { className: 'card' });
+  const top = make('div', null, { className: 'top' });
+  const all = make('input', null, { type: 'checkbox', checked: file.shown });
+  all.setAttribute('aria-label', 'Show everything in ' + file.name);
+  all.onchange = () => setShown('file', file.name, all.checked);
+  top.append(all, make('b', file.name));
+  if (file.canDelete) {
+    const path = '/api/files/' + encodeURIComponent(file.name);
+    const remove = make('button', 'Delete', { type: 'button' });
+    remove.onclick = async () => {
+      const question = 'Delete “' + file.name + '” from the controller?';
+      if (confirm(question) && await change('DELETE', path)) say('Deleted ' + file.name);
+    };
+    top.append(make('a', 'Download', { href: path, download: '' }), remove);
+  }
+  card.append(top);
+  if (file.problem) card.append(make('p', file.problem, { className: 'bad' }));
+  if (file.towers.count) card.append(box('Towers', '(' + file.towers.count + ')', file.towers.shown, file.towers.id));
+  if (!file.lines.length) return card;
+
+  const lines = file.lines.filter(line => (line.name + ' ' + (line.folder || '')).toLowerCase().includes(filter));
+  const title = 'Lines (' + (filter ? lines.length + ' of ' : '') + file.lines.length + ')';
+  // While the pilot looks for something, what opens and closes is not remembered.
+  const isOpen = filter ? lines.length > 0 : unfolded.has(file.name);
+  card.append(foldable(title, filter ? null : file.name, isOpen, () => lines.map(line => {
+    const about = [line.folder, length(line.lengthM), line.hasHeights ? 'with heights' : 'no heights', line.selected && 'selected'];
+    return box(line.name, about.filter(Boolean).join(' · '), line.shown, line.id);
+  })));
+  return card;
+}
+
+async function upload(files) {
+  const results = [];
+  let failed = false;
+  for (const file of files) {
+    say([...results, 'Uploading ' + file.name + '…'].join('\n'));
+    let problem = null;
+    if (file.size > MAX) {
+      problem = 'It is too big';
+    } else {
+      const answer = await ask('PUT', '/api/files/' + encodeURIComponent(file.name), file);
+      if (!answer) return;
+      if (!answer.ok) problem = await answer.text();
+    }
+    failed = failed || problem !== null;
+    results.push(file.name + ': ' + (problem === null ? 'ready' : problem));
+  }
+  await load();
+  say(results.join('\n'), failed);
+}
+
+$('login').onsubmit = async event => {
+  event.preventDefault();
+  const answer = await ask('POST', '/api/login', $('code').value.trim());
+  if (!answer) return;
+  $('code').value = '';
+  if (answer.ok) {
+    say('');
+    await load();
+  } else {
+    say(await answer.text(), true);
+  }
+};
+$('new').onsubmit = async event => {
+  event.preventDefault();
+  const query = '?name=' + encodeURIComponent($('new-name').value.trim()) + '&covers=' + $('new-covers').value;
+  if (await change('POST', '/api/inspections' + query)) say('The inspection is ready, and gets the photos from now on.');
+};
+$('choose').onchange = async () => {
+  await upload([...$('choose').files]);
+  $('choose').value = '';
+};
+$('drop').ondragover = event => { event.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = event => {
+  event.preventDefault();
+  $('drop').classList.remove('over');
+  upload([...event.dataTransfer.files]);
+};
+$('lines').onchange = () => setShown('lines', '', $('lines').checked);
+$('towers').onchange = () => setShown('towers', '', $('towers').checked);
+$('filter').oninput = draw;
+$('new-name').value = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+setInterval(() => {
+  if (changes && Date.now() - heardAt > MAX_SILENCE_MS) lose('The controller does not answer.');
+}, 2000);
+load();
+</script>
+</body>
+</html>
