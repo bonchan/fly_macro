@@ -14,20 +14,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** Metres from home. */
-data class Point(val northM: Double, val eastM: Double, val upM: Double)
-
-/** A straight piece of a wire or a tower. */
-data class Beam(val from: Point, val to: Point, val isWire: Boolean)
-
 /**
- * What there is around the demo drone: flat ground and a power line, either made up or the pilot's own.
+ * The demo scene of power lines: flat ground and a line, either made up or the pilot's own.
  *
  * @param towers where the line passes and how high its wires hang there
  */
-class DemoLandscape private constructor(val home: GeoPoint, towers: List<Point>, isMadeUp: Boolean) {
+class DemoLandscape private constructor(
+    override val home: GeoPoint,
+    towers: List<Point>,
+    isMadeUp: Boolean,
+) : DemoScene {
 
-    val beams: List<Beam> = buildList {
+    override val beams: List<Beam> = buildList {
         // Where the line goes at each tower: the arms are across it.
         val ways = towers.indices.map { i ->
             val along = towers[minOf(i + 1, towers.lastIndex)] - towers[max(i - 1, 0)]
@@ -66,11 +64,8 @@ class DemoLandscape private constructor(val home: GeoPoint, towers: List<Point>,
         )
     }
 
-    /**
-     * What a laser at [eye] would measure, or null if it hits nothing in its range.
-     * Passing within a degree of a wire is enough, so wires are easier to hit than in real life.
-     */
-    fun laserDistance(eye: Point, headingDeg: Double, pitchDeg: Double): Double? {
+    /** Passing within a degree of a wire is enough, so wires are easier to hit than in real life. */
+    override fun laserDistance(eye: Point, headingDeg: Double, pitchDeg: Double): Double? {
         val heading = Math.toRadians(headingDeg)
         val pitch = Math.toRadians(pitchDeg)
         val ray = Point(cos(pitch) * cos(heading), cos(pitch) * sin(heading), sin(pitch))

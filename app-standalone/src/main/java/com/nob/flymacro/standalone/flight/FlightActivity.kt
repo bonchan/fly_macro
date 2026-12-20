@@ -1,6 +1,5 @@
 package com.nob.flymacro.standalone.flight
 
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
@@ -17,7 +16,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -32,10 +30,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.nob.flymacro.core.inspection.Inspections
-import com.nob.flymacro.core.inspection.Shot
-import com.nob.flymacro.core.lines.LineMap
-import com.nob.flymacro.core.lines.PowerLine
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
@@ -46,9 +40,11 @@ import com.nob.flymacro.standalone.demo.DemoVideoView
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.toCamera
-import com.nob.flymacro.standalone.lines.InspectionStore
-import com.nob.flymacro.standalone.lines.LineStore
-import com.nob.flymacro.standalone.lines.LinesActivity
+import com.nob.flymacro.standalone.types.FlightInUse
+import com.nob.flymacro.standalone.types.FlightPart
+import com.nob.flymacro.standalone.types.FlightScreen
+import com.nob.flymacro.standalone.types.flightType
+import com.nob.flymacro.standalone.types.setup
 import dji.sdk.keyvalue.value.common.CameraLensType
 import dji.sdk.keyvalue.value.common.ComponentIndexType
 import dji.v5.common.utils.GeoidManager
@@ -93,6 +89,8 @@ import kotlinx.coroutines.launch
 /**
  * The flight screen: video, map and DJI's widgets. Based on DefaultLayoutActivity in DJI's sample, with our own
  * camera buttons, a map that swaps places with the video, the controller's side buttons, macros and demo mode.
+ *
+ * It is the same for every type of flight. What each one adds is in its [FlightPart].
  */
 class FlightActivity : AppCompatActivity() {
 
@@ -108,8 +106,6 @@ class FlightActivity : AppCompatActivity() {
     private val mapHolder by lazy { findViewById<MapHolder>(R.id.map_holder) }
     private val map by lazy { findViewById<MapWidget>(R.id.widget_map) }
     private val centreMap by lazy { findViewById<View>(R.id.centre_map) }
-    private val goToLine by lazy { findViewById<View>(R.id.go_to_line) }
-    private val inspectionText by lazy { findViewById<TextView>(R.id.inspection_text) }
     private val viewButtons by lazy { findViewById<LinearLayout>(R.id.view_buttons) }
     private val situation by lazy { findViewById<HorizontalSituationIndicatorWidget>(R.id.widget_horizontal_situation_indicator) }
     private val fpvDisplay by lazy { findViewById<PrimaryFlightDisplayWidget>(R.id.widget_fpv_flight_display_widget) }
@@ -131,8 +127,9 @@ class FlightActivity : AppCompatActivity() {
     }
 
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, ::refresh) }
-    private val linesOnMap by lazy { LinesOnMap(map, ::select) }
-    private val macros by lazy { MacroPanel(this, demo, hasSideButtons) }
+    private val flightInUse by lazy { FlightInUse.of(this) }
+    private val part: FlightPart by lazy { flightType.setup.addTo(lent) }
+    private val macros by lazy { MacroPanel(this, flightType, part, demo, hasSideButtons) }
     private val zoom by lazy { CameraZoom(::showZoom, onFailure = { macros.show(getString(R.string.zoom_failed)) }) }
     private val pitchButtons by lazy {
         PitchButtons(findViewById(R.id.pitch_buttons), onFailure = { macros.show(getString(R.string.pitch_failed)) })
@@ -145,6 +142,18 @@ class FlightActivity : AppCompatActivity() {
     private var resumed = CompositeDisposable()
 
     private val hasSideButtons = SideButton.existOn(Build.MODEL)
+
+    /** What the type of flight can use of this screen. */
+    private val lent = object : FlightScreen {
+        override val activity get() = this@FlightActivity
+        override val demo get() = this@FlightActivity.demo
+        override val map get() = this@FlightActivity.map
+        override val mapButtons: ViewGroup get() = findViewById(R.id.map_buttons)
+        override val panel: ViewGroup get() = findViewById(R.id.type_panel)
+        override val isMacroRunning get() = macros.isRunning
+        override fun show(message: String) = macros.show(message)
+        override fun stopFollowingDrone() = followDrone(false)
+    }
 
     private val cameraListener = object : ICameraStreamManager.AvailableCameraUpdatedListener {
         override fun onAvailableCameraUpdated(available: List<ComponentIndexType>) {
@@ -162,6 +171,7 @@ class FlightActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // DJI's widgets ask DJISDKModel for everything, so this decides whether they show the real drone or the demo.
         // It only changes here, before any widget exists: a tap meant for the demo can never reach a real drone.
+        DemoMode.prepare(flightType)
         demo = DemoMode.drone.value
         DJISDKModel.setSource(demo)
 
@@ -177,7 +187,7 @@ class FlightActivity : AppCompatActivity() {
         setUpVideo()
         setUpMap()
         setUpPanels()
-        photos = PhotoWatcher(::onPhoto)
+        photos = PhotoWatcher(part::onPhoto)
         placeMapAndVideo()
         refresh()
 
@@ -186,23 +196,31 @@ class FlightActivity : AppCompatActivity() {
                 drawer.isDrawerOpen(GravityCompat.END) -> drawer.closeDrawers()
                 warnings.isVisible -> warnings.isVisible = false
                 simulator.isVisible -> simulator.isVisible = false
-                else -> finish()
+                else -> leave()
             }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DemoMode.drone.collect { if (it !== demo) leaveDemo() } }
-                launch { LineStore.changes.collect(::showLines) }
-                launch { InspectionStore.changes.collect(::showInspection) }
+                launch {
+                    delay(FlightInUse.WORKS_AFTER_MS)
+                    if (!isFinishing) flightInUse.remember(flightType)
+                }
                 while (true) {
                     macros.refresh()
-                    linesOnMap.refresh()
+                    part.refresh()
                     zoom.refresh()
                     showZoom()
                     delay(MACRO_REFRESH_MS)
                 }
             }
         }
+    }
+
+    /** The pilot chose to, so the app does not come back here by itself. */
+    private fun leave() {
+        flightInUse.forget()
+        finish()
     }
 
     /** A real drone connected, so start this screen again with the real one. */
@@ -258,11 +276,6 @@ class FlightActivity : AppCompatActivity() {
         map.onCreate(null)
         mapHolder.onDrag = { if (mapIsLarge && mapFollowsDrone) followDrone(false) }
         centreMap.setOnClickListener { followDrone(true) }
-        goToLine.setOnClickListener {
-            followDrone(false)
-            linesOnMap.goToLines()
-        }
-        for (id in listOf(R.id.open_lines, R.id.inspection_text)) findViewById<View>(id).setOnClickListener { openLines() }
         findViewById<View>(R.id.swap_map).setOnClickListener { swapMap() }
     }
 
@@ -318,53 +331,6 @@ class FlightActivity : AppCompatActivity() {
         mapFollowsDrone = follow
         map.setMapCenterLock(if (follow) MapWidget.MapCenterLock.AIRCRAFT else MapWidget.MapCenterLock.NONE)
         centreMap.isVisible = !follow
-    }
-
-    private fun showLines(lines: LineMap) {
-        linesOnMap.show(lines)
-        goToLine.isVisible = lines.lines.isNotEmpty()
-    }
-
-    private fun openLines() {
-        if (macros.isRunning) return macros.show(getString(R.string.stop_macro_first))
-        startActivity(Intent(this, LinesActivity::class.java))
-    }
-
-    private fun showInspection(inspections: Inspections) {
-        val inspection = inspections.current
-        linesOnMap.show(inspection)
-        val waiting = inspections.waiting.count { it.isDemo == (demo != null) }
-        inspectionText.isVisible = inspection != null || waiting > 0
-        if (inspection == null) {
-            inspectionText.text = resources.getQuantityString(R.plurals.photos_waiting, waiting, waiting)
-            return
-        }
-        val count = resources.getQuantityString(R.plurals.photos, inspection.photos.size, inspection.photos.size)
-        inspectionText.text = when {
-            inspection.isDemo == (demo != null) -> getString(R.string.inspection_now, inspection.name, inspection.percent, count)
-            demo != null -> getString(R.string.inspection_is_real, inspection.name)
-            else -> getString(R.string.inspection_is_demo, inspection.name)
-        }
-    }
-
-    private fun onPhoto(photo: Shot?) {
-        if (photo == null) {
-            macros.show(getString(R.string.photo_without_position))
-            return
-        }
-        macros.onPhoto(photo.position)
-        LineStore.update { it.withPhotoAt(photo.position.latitude, photo.position.longitude) }
-        InspectionStore.addPhoto(photo, LineStore.map.selected?.id, isDemo = demo != null) { problem ->
-            if (!isDestroyed) macros.show(getString(problem))
-        }
-    }
-
-    /** The pilot tapped a line on the map. Not during a macro, which goes on along the line it started with. */
-    private fun select(line: PowerLine) {
-        if (macros.isRunning) return macros.show(getString(R.string.stop_macro_first))
-        LineStore.update { it.toggle(line) }
-        val selected = LineStore.map.selected
-        macros.show(if (selected == null) getString(R.string.nothing_selected) else getString(R.string.selected, selected.name))
     }
 
     //endregion
@@ -553,6 +519,7 @@ class FlightActivity : AppCompatActivity() {
         DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
         cameras.stop()
         macros.stop()
+        part.stop()
         zoom.stop()
         pitchButtons.stop()
         photos.stop()

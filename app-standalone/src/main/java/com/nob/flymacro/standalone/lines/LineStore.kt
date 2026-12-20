@@ -8,6 +8,7 @@ import com.nob.flymacro.core.lines.LineFolder
 import com.nob.flymacro.core.lines.LineMap
 import com.nob.flymacro.core.lines.UnreadableFile
 import com.nob.flymacro.core.web.LineLibrary
+import com.nob.flymacro.standalone.demo.DemoLandscape
 import com.nob.flymacro.standalone.demo.DemoMode
 import java.io.File
 import java.io.IOException
@@ -46,7 +47,7 @@ object LineStore : LineLibrary {
         }
         scope.launch {
             DemoMode.drone.collect { demo ->
-                _changes.update { it.copy(files = it.ownFiles + listOfNotNull(demo?.landscape?.madeUpFile)) }
+                _changes.update { it.copy(files = it.ownFiles + listOfNotNull((demo?.scene as? DemoLandscape)?.madeUpFile)) }
             }
         }
     }

@@ -1,0 +1,75 @@
+package com.nob.flymacro.standalone.types
+
+import android.app.Activity
+import android.view.ViewGroup
+import androidx.appcompat.app.AppCompatActivity
+import com.nob.flymacro.core.drone.DroneState
+import com.nob.flymacro.core.inspection.Shot
+import com.nob.flymacro.core.macro.FlightType
+import com.nob.flymacro.core.macro.Macro
+import com.nob.flymacro.core.macro.MacroStatus
+import com.nob.flymacro.core.macro.Situation
+import com.nob.flymacro.standalone.demo.DemoDrone
+import com.nob.flymacro.standalone.demo.DemoScene
+import com.nob.flymacro.standalone.lines.PowerLines
+import dji.v5.ux.map.MapWidget
+
+/** What a type of flight adds to the app. The first screen, the flight screen and demo mode are the same for all. */
+interface FlightSetup {
+    /** Its own screens, which the first screen also opens: their names and classes. */
+    val screens: Map<Int, Class<out Activity>> get() = emptyMap()
+
+    /** What demo mode shows around the drone. */
+    fun demoScene(): DemoScene
+
+    /** Adds its part to a flight screen that is opening. */
+    fun addTo(screen: FlightScreen): FlightPart
+}
+
+val FlightType.setup: FlightSetup
+    get() = when (this) {
+        FlightType.POWER_LINES -> PowerLines
+    }
+
+/** What the flight screen lends to the type of flight. */
+interface FlightScreen {
+    val activity: AppCompatActivity
+
+    /** The simulated drone, or null for the real one. */
+    val demo: DemoDrone?
+    val map: MapWidget
+
+    /** A row of buttons, only visible with the large map. */
+    val mapButtons: ViewGroup
+
+    /** An empty place next to the small video. */
+    val panel: ViewGroup
+    val isMacroRunning: Boolean
+
+    /** Tells the pilot something, in place of the last message. */
+    fun show(message: String)
+
+    /** Lets the map stay somewhere else. */
+    fun stopFollowingDrone()
+}
+
+/** The part of one open flight screen that belongs to its type of flight. Everything runs on the main thread. */
+interface FlightPart {
+    /** What the macros base their plan on. Asked several times a second. */
+    fun situation(drone: DroneState): Situation = Situation(drone)
+
+    /** [macro] starts here. */
+    fun onMacroStart(macro: Macro, drone: DroneState) = Unit
+
+    /** Called several times a second with a drone that can fly macros, also when nothing changed. */
+    fun onMacroStatus(status: MacroStatus, drone: DroneState) = Unit
+
+    /** The drone took a photo, whoever asked for it. Null if it did not know where it was. */
+    fun onPhoto(photo: Shot?) = Unit
+
+    /** Called several times a second while the pilot sees the screen. */
+    fun refresh() = Unit
+
+    /** The screen closes. */
+    fun stop() = Unit
+}

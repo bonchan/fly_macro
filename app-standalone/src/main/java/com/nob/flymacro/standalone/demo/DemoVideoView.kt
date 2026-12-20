@@ -15,7 +15,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tan
 
-/** Draws what the demo drone "sees" of the [DemoLandscape]. */
+/** Draws what the demo drone "sees" of its [DemoScene]. */
 class DemoVideoView(
     context: Context,
     private val drone: DemoDrone,
@@ -62,7 +62,7 @@ class DemoVideoView(
         canvas.drawRect(0f, top, pictureWidth.toFloat(), pictureHeight.toFloat(), paint)
 
         drawGround(canvas, colours)
-        drawPowerLine(canvas, colours)
+        drawBeams(canvas, colours)
         postInvalidateDelayed(FRAME_MS)
     }
 
@@ -81,9 +81,9 @@ class DemoVideoView(
         segment(canvas, 0.0, -2.0, 0.0, 0.0, 2.0, 0.0, 3f)
     }
 
-    private fun drawPowerLine(canvas: Canvas, colours: Colours) {
+    private fun drawBeams(canvas: Canvas, colours: Colours) {
         paint.color = colours.line
-        for ((from, to, isWire) in drone.landscape.beams) {
+        for ((from, to, isWire) in drone.scene.beams) {
             segment(canvas, from.northM, from.eastM, from.upM, to.northM, to.eastM, to.upM, if (isWire) 1.5f else 3f)
         }
     }

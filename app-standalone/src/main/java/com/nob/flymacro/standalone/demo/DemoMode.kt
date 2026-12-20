@@ -1,8 +1,8 @@
 package com.nob.flymacro.standalone.demo
 
-import com.nob.flymacro.core.lines.PowerLine
-import com.nob.flymacro.standalone.BuildConfig
+import com.nob.flymacro.core.macro.FlightType
 import com.nob.flymacro.standalone.dji.DjiConnection
+import com.nob.flymacro.standalone.types.setup
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +21,9 @@ object DemoMode {
     /** The simulated drone, or null when demo mode is off. */
     val drone: StateFlow<DemoDrone?> = _drone.asStateFlow()
 
+    /** Whose scene the drone flies in. */
+    private var type = FlightType.entries.first()
+
     /** Call once, when the app starts. */
     fun start() {
         MainScope().launch {
@@ -30,15 +33,20 @@ object DemoMode {
         }
     }
 
-    /** Starts next to [line], or to a made-up one. Returns whether demo mode is on. */
-    fun enter(line: PowerLine?): Boolean {
+    /** Returns whether demo mode is on. */
+    fun enter(): Boolean {
         if (DjiConnection.status.value.droneConnected) return false
-        if (_drone.value == null) {
-            val landscape = line?.let(DemoLandscape::nextTo)
-                ?: DemoLandscape.madeUp(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
-            _drone.value = DemoDrone(landscape).apply { start(RemoteSticks()) }
-        }
+        if (_drone.value == null) _drone.value = DemoDrone(type.setup.demoScene()).apply { start(RemoteSticks()) }
         return true
+    }
+
+    /** The pilot is going to fly [type]: if the drone is in the scene of another one, it starts again in the right one. */
+    fun prepare(type: FlightType) {
+        if (type == this.type) return
+        this.type = type
+        if (_drone.value == null) return
+        exit()
+        enter()
     }
 
     fun exit() {

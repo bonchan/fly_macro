@@ -1,7 +1,6 @@
 package com.nob.flymacro.standalone.flight
 
 import android.app.Activity
-import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -9,39 +8,37 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
-import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.macro.FlightType
-import com.nob.flymacro.core.macro.LastFlights
-import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroPlan
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
-import com.nob.flymacro.core.macro.Situation
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoDrone
-import com.nob.flymacro.standalone.lines.LineStore
 import com.nob.flymacro.standalone.macros.ButtonAction
 import com.nob.flymacro.standalone.macros.MacroPreferences
 import com.nob.flymacro.standalone.macros.MacrosActivity
+import com.nob.flymacro.standalone.types.FlightPart
+import com.nob.flymacro.standalone.types.open
 
 /**
  * The laser and macro buttons, the target in the middle of the video and the text below it.
  * Every macro button of the controller is also on the screen, for controllers without them.
  * Call [refresh] a few times a second, from the main thread.
  *
+ * @param flight what the pilot flies for, which decides the macros
+ * @param part tells the macros what they need to know, and hears about them
  * @param demo the simulated drone, or null for a real one, which cannot fly macros yet
  * @param hasSideButtons whether the controller has the R buttons, to name them on the screen
  */
 class MacroPanel(
     private val activity: Activity,
+    private val flight: FlightType,
+    private val part: FlightPart,
     private val demo: DemoDrone?,
     private val hasSideButtons: Boolean,
 ) {
-    private val preferences = MacroPreferences(activity, FlightType.POWER_LINES)
-    private val lastFlights = (demo != null).let { isDemo ->
-        LastFlights(preferences.flightsM(isDemo)) { preferences.setFlightsM(isDemo, it) }
-    }
+    private val preferences = MacroPreferences(activity, flight)
     private val laserButton = activity.findViewById<Button>(R.id.laser)
     private val openManager = activity.findViewById<View>(R.id.open_macros)
     private val target = activity.findViewById<View>(R.id.laser_target)
@@ -57,7 +54,7 @@ class MacroPanel(
 
     init {
         laserButton.setOnClickListener { laser.toggle() }
-        openManager.setOnClickListener { activity.startActivity(Intent(activity, MacrosActivity::class.java)) }
+        openManager.setOnClickListener { activity.open(MacrosActivity::class.java, flight) }
 
         val list = activity.findViewById<ViewGroup>(R.id.macro_buttons)
         macroButtons = SideButton.FOR_MACROS.associateWith { side ->
@@ -85,7 +82,10 @@ class MacroPanel(
             isRunning -> demo.stopMacro("you pressed stop")
             else -> when (action) {
                 is ButtonAction.Fly -> when (val plan = plan(demo, action.type)) {
-                    is MacroPlan.Ready -> start(demo, plan.macro)
+                    is MacroPlan.Ready -> {
+                        part.onMacroStart(plan.macro, demo.state)
+                        demo.startMacro(plan.macro)
+                    }
                     is MacroPlan.NotReady -> show(plan.reason)
                 }
                 ButtonAction.None -> show(activity.getString(R.string.button_unused))
@@ -94,30 +94,12 @@ class MacroPanel(
         refresh()
     }
 
-    /** The drone took a photo here. */
-    fun onPhoto(place: GeoPoint) {
-        if (demo == null) return
-        lastFlights.onStatus(demo.macroStatus, demo.state)
-        lastFlights.onPhoto(place)
-    }
-
-    private fun start(demo: DemoDrone, macro: Macro) {
-        val state = demo.state
-        lastFlights.onStart(macro, state)
-        LineStore.update { it.withMacroFrom(state.latitude, state.longitude, state.headingDeg) }
-        demo.startMacro(macro)
-    }
-
-    private fun plan(demo: DemoDrone, type: MacroType): MacroPlan {
-        val lines = LineStore.map
-        val state = demo.state
-        val situation = Situation(state, lines.selected, lines.travel.direction, lastFlights.lengthsM(state))
-        return type.plan(situation, preferences.valuesOf(type))
-    }
+    private fun plan(demo: DemoDrone, type: MacroType): MacroPlan =
+        type.plan(part.situation(demo.state), preferences.valuesOf(type))
 
     fun refresh() {
         val status = demo?.macroStatus
-        if (demo != null && status != null) lastFlights.onStatus(status, demo.state)
+        if (demo != null && status != null) part.onMacroStatus(status, demo.state)
         val running = status as? MacroStatus.Running
         val actions = macroButtons.mapValues { (side, _) -> preferences.actionOf(side) }
         val plans = if (demo == null || running != null) {
@@ -176,10 +158,7 @@ class MacroPanel(
         (plan as? MacroPlan.Ready)?.let { activity.getString(R.string.macro_plan, type.name, it.summary) }
     }
 
-    fun stop() {
-        demo?.let { lastFlights.finish(it.state) }
-        laser.stop()
-    }
+    fun stop() = laser.stop()
 
     /** Replaces the last message, so the pilot never reads an old one. */
     fun show(text: String) {

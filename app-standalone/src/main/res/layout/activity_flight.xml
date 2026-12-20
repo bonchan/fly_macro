@@ -209,32 +209,18 @@
             tools:text="28.3 m\nCross + 180: 52 m, 11 m above"
             tools:visibility="visible" />
 
-        <!-- The inspection that gets the photos. Next to the small video, and below the camera's settings. -->
-        <TextView
-            android:id="@+id/inspection_text"
+        <!-- Filled by the type of flight. Next to the small video, and below the camera's settings. -->
+        <FrameLayout
+            android:id="@+id/type_panel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="160dp"
             android:layout_marginTop="46dp"
-            android:background="@drawable/button_view_background"
-            android:ellipsize="middle"
-            android:maxWidth="250dp"
-            android:maxLines="2"
-            android:minHeight="32dp"
-            android:gravity="center_vertical"
-            android:paddingStart="8dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="3dp"
-            android:textColor="@color/white"
-            android:textSize="13sp"
-            android:visibility="gone"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/panel_top_bar"
-            tools:text="Red norte · 43 % · 25 photos"
-            tools:visibility="visible" />
+            app:layout_constraintTop_toBottomOf="@id/panel_top_bar" />
 
-        <!-- Only with the large map. Below the demo banner, and above the macro buttons on a small screen. -->
+        <!-- Only with the large map. Below the demo banner, and above the macro buttons on a small screen. The type of
+             flight adds its own. -->
         <LinearLayout
             android:id="@+id/map_buttons"
             android:layout_width="wrap_content"
@@ -256,34 +242,6 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="@string/centre_map"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                tools:ignore="ButtonStyle" />
-
-            <Button
-                android:id="@+id/go_to_line"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/button_view_background"
-                android:minWidth="0dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="@string/go_to_line"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                tools:ignore="ButtonStyle" />
-
-            <Button
-                android:id="@+id/open_lines"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/button_view_background"
-                android:minWidth="0dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="@string/lines"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 tools:ignore="ButtonStyle" />

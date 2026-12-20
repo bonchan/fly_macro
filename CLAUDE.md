@@ -25,7 +25,9 @@ Package `com.nob.flymacro.core`:
 - `drone/Sticks`: stick positions, and what they mean in each stick mode.
 - `drone/SimulatedDrone`: simple physics for demo mode and for testing macros.
 - `drone/LocalFrame`: coordinates to metres and back, and `Leg`, a straight piece of a line or route.
-- `macro/MacroType`: `MacroCatalog` (the list of macros), and how a macro describes itself: name, settings, and `plan()`.
+- `macro/FlightType`: what the pilot flies for. Only power lines for now.
+- `macro/MacroType`: `MacroCatalog` (the macros of each type of flight), and how a macro describes itself: name, settings,
+  and `plan()`.
 - `macro/Macro`: one flight of a macro. `macro/Steering` has the braking, correcting and turning they all share.
 - `macro/MacroRunner`: runs one macro at a time and ends it when the pilot moves a stick.
 - `macro/CrossLine`: crosses a line and turns 180 degrees. Works out the distance from the laser and the camera's tilt.
@@ -51,19 +53,23 @@ If it needs to know something new, add it to `Situation`.
 ### Reading app-standalone
 Package `com.nob.flymacro.standalone`:
 - `FlyMacroApp`: unpacks DJI's SDK, then starts it. The order matters.
-- `MainActivity`: first screen, with the connection status and the Fly button. Ten taps on the title open
-  `HiddenSettingsActivity` (demo mode, and the name of the last controller button pressed).
+- `MainActivity`: first screen, with the connection status and a row of buttons for each type of flight. Ten taps on the
+  title open `HiddenSettingsActivity` (demo mode, and the name of the last controller button pressed).
+- `types/`: `FlightSetup` is what a type of flight adds to the app, and `FlightPart` what it adds to an open flight screen.
+  `FlightInUse` remembers the type, so after a crash `MainActivity` goes back to its flight screen as soon as DJI's SDK is
+  registered. It only counts after 5 seconds on that screen: one that crashes as it opens must not lock the pilot out.
 - `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`. `limitsOf()` has
   the top speed of each drone, 15 m/s when it is not known.
-- `flight/FlightActivity`: the flight screen, based on DJI's `DefaultLayoutActivity`. `CameraViews` decides what the
-  camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to the video.
+- `flight/FlightActivity`: the flight screen, the same for every type of flight, based on DJI's `DefaultLayoutActivity`.
+  `CameraViews` decides what the camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to
+  the video.
 - `controller/SideButton`: the L1 to R3 buttons of the RC Plus controllers. L1 and L2 switch camera, L3 swaps the map,
   R1 to R3 do what the pilot chose in the manager. The Smart Controller Enterprise has none, so everything also has a
   button on screen: keep it that way. `ThumbButton` is the small stick that DJI calls 5D: up and down jump to
   the next zoom. It reaches the
   app through DJI's SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
-  (`MacroPreferences`).
+  (`MacroPreferences`). Each type of flight has its own buttons.
 - `flight/MacroPanel`: the laser and macro buttons, and the text under the centre of the video. `flight/Laser` talks to
   the camera's laser. Macros only fly in demo mode for now.
 - `flight/CameraZoom`: the zoom lens, also while the video shows the wide one. `ZoomGoal` has what the pilot asked for and
@@ -73,18 +79,23 @@ Package `com.nob.flymacro.standalone`:
 - `flight/PitchButtons`: the buttons that tilt the camera to an exact angle. The angles are fixed for now.
 - `flight/PhotoWatcher`: tells where the drone was at each photo, whoever took it. `PhotoCounter` decides what is a new
   photo, because DJI reports every file of it, and the last one again when the drone connects.
-- `lines/`: `LineStore` keeps the lines and what the pilot chose, and `InspectionStore` the inspections and which one gets
-  the photos. `LinesActivity` manages both, and runs the web page, which stops when the pilot leaves that screen, after
+- `lines/`: what is only for power lines, and `PowerLines`, its `FlightSetup`. `LineStore` keeps the lines and what the
+  pilot chose, and `InspectionStore` the inspections and which one gets the photos. `LinesActivity` manages both, and runs the web page, which stops when the pilot leaves that screen, after
   10 minutes without use, or if the drone flies.
-- `flight/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped. Arrows
+- `lines/LinesOnMap`: draws the lines, the selected one solid and the others dashed, and selects the one tapped. Arrows
   show the direction, and green is what the inspection in use has done.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
-  `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoLandscape` is the power line
-  that the demo video draws and the demo laser measures: the selected line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
+  `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video draws
+  and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the selected
+  line, or a made-up one if there is none. The left dial tilts the camera and the right dial turns it.
 - DJI's classes cannot run in tests on the PC (their jar is only for compiling), so logic worth testing must not use
   them: see `CameraViews`, with `dji/DjiCameras` translating.
 - Implement every method of a DJI listener, even those with a default body. The SDK on the controller has no defaults,
   so a missing one crashes the app (`AbstractMethodError`), and neither the compiler nor lint warns about it.
+
+To add a type of flight: add it to `FlightType` and `MacroCatalog`, and write its `FlightSetup`, like `PowerLines`. The
+compiler then points to the rest: `FlightType.setup`, and the name under which its buttons are saved (`MacroPreferences`).
+Give it its own package, and do not change `FlightActivity` or `MacroPanel` for it. Never change the id of a type.
 
 ### Reading DJI's sample
 Under `SampleCode-V5/`:
@@ -155,8 +166,8 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
 ## Status
 Done: start-up and registration (checked on the RC Plus 2), DJI's UI kit, the flight screen (video, FPV, map, camera
 buttons), the L/R buttons, hidden settings, demo mode, the laser button, the macros manager, lines from KML and KMZ files,
-inspections with their progress, a web page to manage both, and two macros in demo mode: cross and turn 180, and follow a
-line. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
+inspections with their progress, a web page to manage both, two macros in demo mode (cross and turn 180, and follow a
+line), and the switcher for types of flight. Not flown or tried with a real drone yet, the laser and the photos included. No stick control of a real drone yet.
 
 Next: stick control, in DJI's simulator with a real drone, propellers off.
 
@@ -164,15 +175,13 @@ Later: what the thermal lens sees, as a frame over the wide video. Let the pilot
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
 ### Plan: flight types
-The first screen will let the pilot choose a type of flight: power lines, wall or odometer. Build the switcher first,
-because the others need it. Each one gets its own branch, and its own demo scene.
+Next to power lines, the pilot will choose between wall and odometer. The switcher is ready for them: see `types/`. Each
+one gets its own branch, and its own demo scene.
 
-Switcher:
+For all of them:
 - Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
-  draws on the map, its panel and its demo scene. Today `FlightActivity`, `MacroPanel` and `demo/` are tied to power lines.
-- Power lines is the first type, and works as before.
-- The app remembers the type in use, and opening it again after a crash goes straight to its flight screen. Choosing to
-  leave forgets it. Do not count on the app reopening by itself: Android often blocks that.
+  draws on the map, its panel and its demo scene.
+- Do not count on the app reopening by itself after a crash: Android often blocks that.
 - A macro never resumes by itself after a crash: the app offers to continue, and the pilot presses.
 
 Wall, for photogrammetry of a real wall, or for measuring gas across a "wall" of air:

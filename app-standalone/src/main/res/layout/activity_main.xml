@@ -37,33 +37,21 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/reopening"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:visibility="gone"
+        tools:text="@string/reopening"
+        tools:visibility="visible" />
 
-        <Button
-            android:id="@+id/fly"
-            android:layout_width="200dp"
-            android:layout_height="wrap_content"
-            android:text="@string/fly" />
-
-        <Button
-            android:id="@+id/open_macros"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:text="@string/macros" />
-
-        <Button
-            android:id="@+id/open_lines"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:text="@string/lines" />
-    </LinearLayout>
+    <!-- Filled by MainActivity: a row for each type of flight. -->
+    <LinearLayout
+        android:id="@+id/flight_types"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
 
 </LinearLayout>

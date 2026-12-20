@@ -10,7 +10,6 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import com.nob.flymacro.core.macro.FlightType
 import com.nob.flymacro.core.macro.MacroCatalog
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Setting
@@ -19,12 +18,12 @@ import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.padForSystemBars
+import com.nob.flymacro.standalone.types.flightType
 import kotlin.math.min
 
 /** The macros manager: what each macro button does, and the settings of every macro of one type of flight. */
 class MacrosActivity : AppCompatActivity() {
-    private val flight = FlightType.POWER_LINES
-    private val preferences by lazy { MacroPreferences(this, flight) }
+    private val preferences by lazy { MacroPreferences(this, flightType) }
     private val limits by lazy { DemoMode.drone.value?.limits ?: DjiConnection.status.value.limits }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +34,7 @@ class MacrosActivity : AppCompatActivity() {
         findViewById<View>(R.id.done).setOnClickListener { finish() }
 
         SideButton.FOR_MACROS.forEachIndexed(::addButton)
-        MacroCatalog.of(flight).forEach(::addMacro)
+        MacroCatalog.of(flightType).forEach(::addMacro)
     }
 
     private fun addButton(index: Int, button: SideButton) {
@@ -43,7 +42,7 @@ class MacrosActivity : AppCompatActivity() {
         row.findViewById<TextView>(R.id.button_name).text =
             if (SideButton.existOn(Build.MODEL)) button.name else getString(R.string.macro_button, index + 1)
 
-        val choices = ButtonAction.allOf(flight)
+        val choices = ButtonAction.allOf(flightType)
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, choices.map { it.label(this) })
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         row.findViewById<Spinner>(R.id.button_action).apply {

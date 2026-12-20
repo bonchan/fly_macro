@@ -81,11 +81,11 @@ data class DemoCamera(
  * A pretend M300 with a Zenmuse H20T. DJI's widgets ask it instead of DJI's SDK while demo mode is on,
  * and nothing they send to it reaches a real drone.
  *
- * @property landscape what it sees, and where it starts
+ * @property scene what it sees, and where it starts
  */
-class DemoDrone(val landscape: DemoLandscape) : DroneSource {
+class DemoDrone(val scene: DemoScene) : DroneSource {
     val limits = limitsOf(M300)
-    private val flight = SimulatedDrone(landscape.home.latitude, landscape.home.longitude, limits)
+    private val flight = SimulatedDrone(scene.home.latitude, scene.home.longitude, limits)
 
     /** Every value the widgets can read, by [nameOf] its key. Only [thread] publishes to them. */
     private val values = ConcurrentHashMap<String, BehaviorProcessor<Any>>()
@@ -220,7 +220,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         publish(AirLinkKey.KeyConnection, true)
         publish(RemoteControllerKey.KeyConnection, true)
 
-        val home = LocationCoordinate2D(landscape.home.latitude, landscape.home.longitude)
+        val home = LocationCoordinate2D(scene.home.latitude, scene.home.longitude)
         publish(FlightControllerKey.KeyHomeLocation, home)
         publish(FlightControllerKey.KeyTakeoffLocationAltitude, 0.0)
         publish(FlightControllerKey.KeyGoHomeHeight, flight.returnHeightM.toInt())
@@ -402,7 +402,7 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
     private fun measure(): Double? {
         if (read(CameraKey.KeyLaserMeasureEnabled) != true) return null
         val eye = Point(camera.northM, camera.eastM, camera.heightM)
-        return landscape.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
+        return scene.laserDistance(eye, camera.headingDeg + camera.yawDeg, camera.pitchDeg)
     }
 
     private fun updateCamera() {

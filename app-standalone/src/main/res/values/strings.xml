@@ -2,7 +2,8 @@
     <string name="app_name">FlyMacro</string>
 
     <!-- First screen -->
-    <string name="fly">Fly</string>
+    <string name="fly">Fly: %1$s</string>
+    <string name="reopening">Going back to your flight: %1$s…</string>
     <string name="demo_note">Demo mode is on: the drone is simulated</string>
     <string name="status_registration">DJI registration: %1$s</string>
     <string name="status_controller">Remote controller: %1$s</string>

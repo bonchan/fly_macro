@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A type of flight in the first screen. MainActivity adds a button for each of its screens. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:orientation="horizontal">
+
+    <Button
+        android:id="@+id/fly"
+        android:layout_width="200dp"
+        android:layout_height="wrap_content"
+        tools:text="@string/fly" />
+</LinearLayout>
