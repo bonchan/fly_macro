@@ -60,13 +60,17 @@ class WebServerTest {
             map = change(map)
         }
     }
+    private var startedWithWaiting = false
     private val inspectionLibrary = object : InspectionLibrary {
         @Volatile
         override var inspections = Inspections()
 
-        override fun create(name: String, photoCoversM: Double): String? {
+        override val waitingPhotos get() = inspections.waiting.size
+
+        override fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String? {
             if (library.map.lines.isEmpty()) return "Show the lines first"
             val new = Inspection("${inspections.all.size + 1}", name, 0, false, photoCoversM, library.map.lines)
+            startedWithWaiting = withWaiting
             inspections = Inspections(listOf(new) + inspections.all, new.id)
             return null
         }

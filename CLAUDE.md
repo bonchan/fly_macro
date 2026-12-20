@@ -33,7 +33,8 @@ Package `com.nob.flymacro.core`:
   turns the nose: by default to see the line at the same angle as now, but ahead, because after crossing the camera looks
   back. It goes the way the photos were taken (`lines/Travel`), or where the nose leaned when the first macro started. It
   stops at the longest flight, at the pilot's usual one, or at a corner that is too sharp.
-- `macro/UsualFlight`: learns how far the pilot follows a line, from where the last 10 flights started and stopped.
+- `macro/LastFlights`: how far the pilot went the last times. The last photo before the next macro tells where a flight
+  ended, because the macro may stop too soon and the pilot then moves on.
 - `lines/`: the lines and towers of KML and KMZ files. `KmlReader` reads them, `LineFolder` keeps the files, and `LineMap`
   knows what is hidden and selected. Selecting a line forgets the direction.
 - `inspection/`: an `Inspection` is a copy of some lines plus the photos taken, and works out what is done. A photo
@@ -157,6 +158,7 @@ About the lines and inspections:
 - The app does not know how high the drone is above the wires, so `FollowLine` asks for distance to the side.
 - It does not check whether other lines cross the route.
 - Demo photos only count in inspections made in demo mode, and real ones in the others. Keep it that way.
+- Photos that no inspection can get wait in memory, and a new inspection can start with them.
 - The web page has no encryption: the code keeps people out, but whoever controls the network can read what is sent.
 
 Known limits of the flight screen:

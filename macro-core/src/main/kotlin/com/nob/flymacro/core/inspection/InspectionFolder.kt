@@ -20,13 +20,25 @@ class InspectionFolder(private val folder: File) {
         .mapNotNull(::read)
         .sortedByDescending { it.createdMs }
 
-    /** @throws IOException if there is no room */
-    fun create(name: String, lines: List<PowerLine>, photoCoversM: Double, isDemo: Boolean, nowMs: Long): Inspection {
+    /**
+     * @param waiting photos to start with, if they are close to the lines
+     * @throws IOException if there is no room
+     */
+    fun create(
+        name: String,
+        lines: List<PowerLine>,
+        photoCoversM: Double,
+        isDemo: Boolean,
+        nowMs: Long,
+        waiting: List<WaitingPhoto> = emptyList(),
+    ): Inspection {
         folder.mkdirs()
         val id = generateSequence(nowMs) { it + 1 }.first { !fileOf("$it").exists() }.toString()
         val cleanName = name.trim().take(MAX_NAME).ifEmpty { "Inspection" }
-        val inspection = Inspection(id, cleanName, nowMs, isDemo, photoCoversM, lines)
-        val text = FORMAT + recordOf(inspection) + lines.joinToString("", transform = ::recordOf)
+        val empty = Inspection(id, cleanName, nowMs, isDemo, photoCoversM, lines)
+        val photos = waiting.map { empty.photoOf(it.shot, it.selectedLineId) }.filter { it.lineId != null }
+        val inspection = empty.copy(photos = photos)
+        val text = FORMAT + recordOf(inspection) + lines.joinToString("") { recordOf(it) } + photos.joinToString("") { recordOf(it) }
         val unfinished = File(folder, "$id.part")
         try {
             write(unfinished, text)

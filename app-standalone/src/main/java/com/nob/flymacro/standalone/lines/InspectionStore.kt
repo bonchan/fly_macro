@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import com.nob.flymacro.core.inspection.InspectionFolder
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.inspection.Shot
+import com.nob.flymacro.core.inspection.WaitingPhoto
 import com.nob.flymacro.core.web.InspectionLibrary
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.demo.DemoMode
@@ -41,16 +42,21 @@ object InspectionStore : InspectionLibrary {
     }
 
     @Synchronized
-    private fun load() = change(Inspections(folder.load(), saved.getString(CURRENT, null)))
+    private fun load() = change(inspections.copy(all = folder.load(), currentId = saved.getString(CURRENT, null)))
+
+    private val waitingNow get() = (DemoMode.drone.value != null).let { isDemo -> inspections.waiting.filter { it.isDemo == isDemo } }
+    override val waitingPhotos: Int get() = waitingNow.size
 
     @Synchronized
-    override fun create(name: String, photoCoversM: Double): String? {
+    override fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String? {
         val lines = LineStore.map.lines
         if (lines.isEmpty()) return "Show the lines to inspect first"
         val isDemo = DemoMode.drone.value != null
         return saving {
-            val new = folder.create(name, lines, photoCoversM, isDemo, System.currentTimeMillis())
-            change(Inspections(listOf(new) + inspections.all, new.id))
+            val waiting = if (withWaiting) waitingNow else emptyList()
+            val new = folder.create(name, lines, photoCoversM, isDemo, System.currentTimeMillis(), waiting)
+            val used = new.photos.map { it.shot }.toSet()
+            change(Inspections(listOf(new) + inspections.all, new.id, inspections.waiting.filter { it.shot !in used }))
         }
     }
 
@@ -72,11 +78,12 @@ object InspectionStore : InspectionLibrary {
     override fun delete(id: String) {
         val inspection = inspections.all.find { it.id == id } ?: return
         folder.delete(inspection)
-        change(Inspections(inspections.all - inspection, inspections.currentId.takeIf { it != id }))
+        change(inspections.copy(all = inspections.all - inspection, currentId = inspections.currentId.takeIf { it != id }))
     }
 
     /**
-     * Adds a photo to the inspection in use, if there is one. Call it from the main thread.
+     * Adds a photo to the inspection in use. If no inspection can get it, it waits for a new one. Call it from the main
+     * thread.
      *
      * @param selectedLineId the line the pilot selected, which gets the photo if the drone is close to it
      * @param onProblem called in the main thread, with what to tell the pilot
@@ -90,8 +97,12 @@ object InspectionStore : InspectionLibrary {
     @StringRes
     @Synchronized
     private fun addNow(shot: Shot, selectedLineId: String?, isDemo: Boolean): Int? {
-        val inspection = inspections.current ?: return null
-        if (inspection.isDemo != isDemo) return null
+        val inspection = inspections.current
+        if (inspection == null || inspection.isDemo != isDemo) {
+            val waiting = inspections.waiting + WaitingPhoto(shot, selectedLineId, isDemo)
+            change(inspections.copy(waiting = waiting.takeLast(MOST_WAITING)))
+            return null
+        }
         val photo = inspection.photoOf(shot, selectedLineId)
         val problem = saving { change(inspections.with(folder.addPhoto(inspection, photo))) }
         return when {
@@ -115,4 +126,5 @@ object InspectionStore : InspectionLibrary {
     }
 
     private const val CURRENT = "current"
+    private const val MOST_WAITING = 1000
 }

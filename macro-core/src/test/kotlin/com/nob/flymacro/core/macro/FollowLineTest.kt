@@ -231,14 +231,19 @@ class FollowLineTest private constructor(private val limits: DroneLimits) {
     fun `flies as far as usual, but never farther than the pilot allows`() {
         hover(30.0, 0.0, 36.0)
         val line = line(LocalPoint(60.0, 0.0, 28.0), LocalPoint(60.0, 900.0, 28.0))
-        fun summary(usualM: Double?, vararg values: Pair<String, Double>) =
-            (FollowLine.plan(Situation(drone.state, line, null, usualM), SettingValues(mapOf(*values))) as MacroPlan.Ready)
+        fun summary(lastM: List<Double>, vararg values: Pair<String, Double>) =
+            (FollowLine.plan(Situation(drone.state, line, null, lastM), SettingValues(mapOf(*values))) as MacroPlan.Ready)
                 .summary.substringBefore(',')
-        assertEquals("500 m east", summary(null))
-        assertEquals("100 m east as usual", summary(100.0))
-        assertEquals("500 m east", summary(700.0))
-        assertEquals("500 m east", summary(100.0, "adapt-length" to 0.0))
-        assertEquals("80 m east", summary(100.0, "max-length" to 80.0))
+        val last = listOf(300.0, 300.0, 300.0, 100.0, 104.0, 20.0, 110.0)
+        assertEquals("500 m east", summary(emptyList()))
+        assertEquals("too few to tell", "500 m east", summary(listOf(100.0, 100.0)))
+        assertEquals("the middle one of them all", "110 m east as usual", summary(last))
+        assertEquals("a short one does not matter", "102 m east as usual", summary(last, "last-flights" to 4.0))
+        assertEquals("65 m east as usual", summary(last, "last-flights" to 2.0))
+        assertEquals("the last one", "110 m east as usual", summary(last, "last-flights" to 1.0))
+        assertEquals("500 m east", summary(last, "last-flights" to 0.0))
+        assertEquals("500 m east", summary(List(3) { 700.0 }))
+        assertEquals("80 m east", summary(last, "max-length" to 80.0))
     }
 
     @Test

@@ -62,6 +62,7 @@
   <form id="new">
     <input id="new-name" maxlength="60" required aria-label="Name of the inspection">
     <label>Each photo covers <input id="new-covers" type="number" min="1" max="1000" step="1" value="20" required> m of line</label>
+    <label id="new-waiting" hidden><input id="with-waiting" type="checkbox" checked> <span></span></label>
     <button>New inspection</button>
   </form>
   <p><small id="new-about"></small></p>
@@ -189,6 +190,8 @@ function draw() {
   $('files').replaceChildren(...state.files.map(file => drawFile(file, filter)));
   if (!state.files.length) $('files').append(make('p', 'No files yet.'));
   $('new-about').textContent = 'It gets the lines that are shown now: ' + state.shownLines + '.';
+  $('new-waiting').hidden = !state.waitingPhotos;
+  $('new-waiting').lastElementChild.textContent = 'Start with the photos already taken near them (' + photos(state.waitingPhotos) + ' waiting)';
   $('inspections').replaceChildren(...state.inspections.map(drawInspection));
 }
 
@@ -337,7 +340,8 @@ $('login').onsubmit = async event => {
 };
 $('new').onsubmit = async event => {
   event.preventDefault();
-  const query = '?name=' + encodeURIComponent($('new-name').value.trim()) + '&covers=' + $('new-covers').value;
+  const query = '?name=' + encodeURIComponent($('new-name').value.trim()) + '&covers=' + $('new-covers').value +
+    '&waiting=' + (state.waitingPhotos > 0 && $('with-waiting').checked);
   if (await change('POST', '/api/inspections' + query)) say('The inspection is ready, and gets the photos from now on.');
 };
 $('choose').onchange = async () => {

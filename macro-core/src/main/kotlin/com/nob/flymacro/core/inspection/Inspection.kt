@@ -110,11 +110,23 @@ class LineProgress(val line: PowerLine, val photos: List<Photo>, photoCoversM: D
 }
 
 /**
+ * A photo taken when no inspection could get it. A new inspection can start with these.
+ *
+ * @property selectedLineId the line that the pilot had selected then
+ */
+data class WaitingPhoto(val shot: Shot, val selectedLineId: String?, val isDemo: Boolean)
+
+/**
  * Every inspection, the newest first.
  *
  * @property currentId the one that gets the photos, if any
+ * @property waiting the photos of no inspection. They are not saved: closing the app forgets them.
  */
-data class Inspections(val all: List<Inspection> = emptyList(), val currentId: String? = null) {
+data class Inspections(
+    val all: List<Inspection> = emptyList(),
+    val currentId: String? = null,
+    val waiting: List<WaitingPhoto> = emptyList(),
+) {
     val current: Inspection? = all.find { it.id == currentId }
 
     fun with(changed: Inspection) = copy(all = all.map { if (it.id == changed.id) changed else it })

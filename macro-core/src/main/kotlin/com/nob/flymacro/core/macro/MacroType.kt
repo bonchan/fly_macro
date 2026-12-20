@@ -32,13 +32,13 @@ interface MacroType {
  *
  * @property line the one the pilot selected on the map
  * @property direction the way the pilot goes along it, once the photos or another macro tell
- * @property usualFlightM how far the pilot usually follows a line, once there are enough flights to tell
+ * @property lastFlightsM how far the pilot went the last times they followed a line, the newest at the end
  */
 data class Situation(
     val drone: DroneState,
     val line: PowerLine? = null,
     val direction: Direction? = null,
-    val usualFlightM: Double? = null,
+    val lastFlightsM: List<Double> = emptyList(),
 )
 
 sealed interface MacroPlan {

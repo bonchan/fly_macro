@@ -9,12 +9,13 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.core.macro.LastFlights
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroPlan
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.core.macro.Situation
-import com.nob.flymacro.core.macro.UsualFlight
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoDrone
@@ -37,8 +38,8 @@ class MacroPanel(
     private val hasSideButtons: Boolean,
 ) {
     private val preferences = MacroPreferences(activity)
-    private val usual = (demo != null).let { isDemo ->
-        UsualFlight(preferences.flightsM(isDemo)) { preferences.setFlightsM(isDemo, it) }
+    private val lastFlights = (demo != null).let { isDemo ->
+        LastFlights(preferences.flightsM(isDemo)) { preferences.setFlightsM(isDemo, it) }
     }
     private val laserButton = activity.findViewById<Button>(R.id.laser)
     private val openManager = activity.findViewById<View>(R.id.open_macros)
@@ -92,9 +93,16 @@ class MacroPanel(
         refresh()
     }
 
+    /** The drone took a photo here. */
+    fun onPhoto(place: GeoPoint) {
+        if (demo == null) return
+        lastFlights.onStatus(demo.macroStatus, demo.state)
+        lastFlights.onPhoto(place)
+    }
+
     private fun start(demo: DemoDrone, macro: Macro) {
         val state = demo.state
-        usual.onStart(macro, state)
+        lastFlights.onStart(macro, state)
         LineStore.update { it.withMacroFrom(state.latitude, state.longitude, state.headingDeg) }
         demo.startMacro(macro)
     }
@@ -102,13 +110,13 @@ class MacroPanel(
     private fun plan(demo: DemoDrone, type: MacroType): MacroPlan {
         val lines = LineStore.map
         val state = demo.state
-        val situation = Situation(state, lines.selected, lines.travel.direction, usual.lengthM(state))
+        val situation = Situation(state, lines.selected, lines.travel.direction, lastFlights.lengthsM(state))
         return type.plan(situation, preferences.valuesOf(type))
     }
 
     fun refresh() {
         val status = demo?.macroStatus
-        if (demo != null && status != null) usual.onStatus(status, demo.state)
+        if (demo != null && status != null) lastFlights.onStatus(status, demo.state)
         val running = status as? MacroStatus.Running
         val actions = macroButtons.mapValues { (side, _) -> preferences.actionOf(side) }
         val plans = if (demo == null || running != null) {
@@ -168,7 +176,7 @@ class MacroPanel(
     }
 
     fun stop() {
-        demo?.let { usual.finish(it.state) }
+        demo?.let { lastFlights.finish(it.state) }
         laser.stop()
     }
 

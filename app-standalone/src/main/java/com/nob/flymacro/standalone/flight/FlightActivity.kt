@@ -324,8 +324,12 @@ class FlightActivity : AppCompatActivity() {
     private fun showInspection(inspections: Inspections) {
         val inspection = inspections.current
         linesOnMap.show(inspection)
-        inspectionText.isVisible = inspection != null
-        if (inspection == null) return
+        val waiting = inspections.waiting.count { it.isDemo == (demo != null) }
+        inspectionText.isVisible = inspection != null || waiting > 0
+        if (inspection == null) {
+            inspectionText.text = resources.getQuantityString(R.plurals.photos_waiting, waiting, waiting)
+            return
+        }
         val count = resources.getQuantityString(R.plurals.photos, inspection.photos.size, inspection.photos.size)
         inspectionText.text = when {
             inspection.isDemo == (demo != null) -> getString(R.string.inspection_now, inspection.name, inspection.percent, count)
@@ -336,9 +340,10 @@ class FlightActivity : AppCompatActivity() {
 
     private fun onPhoto(photo: Shot?) {
         if (photo == null) {
-            if (InspectionStore.inspections.current != null) macros.show(getString(R.string.photo_without_position))
+            macros.show(getString(R.string.photo_without_position))
             return
         }
+        macros.onPhoto(photo.position)
         LineStore.update { it.withPhotoAt(photo.position.latitude, photo.position.longitude) }
         InspectionStore.addPhoto(photo, LineStore.map.selected?.id, isDemo = demo != null) { problem ->
             if (!isDestroyed) macros.show(getString(problem))

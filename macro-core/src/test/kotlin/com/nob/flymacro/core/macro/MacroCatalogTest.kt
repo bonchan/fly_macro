@@ -41,6 +41,8 @@ class MacroCatalogTest {
     fun `a setting can be a choice`() {
         val colour = Setting.choice("colour", "Colour", listOf("Red", "Green"), default = 1)
         assertEquals("Green", colour.describe(SettingValues()[colour]))
+        assertEquals("0 (no)", FollowLine.LAST_FLIGHTS.describe(0.0))
+        assertEquals("10 flights", FollowLine.LAST_FLIGHTS.describe(FollowLine.LAST_FLIGHTS.max))
         assertEquals("Red", colour.describe(SettingValues(mapOf("colour" to 0.0))[colour]))
         assertEquals("Green", colour.describe(SettingValues(mapOf("colour" to 7.0))[colour]))
     }

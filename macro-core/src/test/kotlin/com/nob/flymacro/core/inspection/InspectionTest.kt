@@ -99,6 +99,17 @@ class InspectionTest {
     }
 
     @Test
+    fun `starts with the photos taken before it`() {
+        val waiting = listOf(at(-20.0, 100.0), at(900.0, 0.0), at(40.0, 50.0))
+            .map { WaitingPhoto(Shot(500, it, 1.0, -20.0, 3), selectedLineId = "south", isDemo = true) }
+        val inspection = folder.create("Late", listOf(south, north), 20.0, isDemo = true, nowMs = 1000, waiting)
+        assertEquals("not the one far away", listOf("south", "south"), inspection.photos.map { it.lineId })
+        assertEquals(listOf(40 to 60, 90 to 110), inspection.progress.first().donePieces())
+        val next = inspection.photoAt(-20.0, 200.0)
+        assertEquals(next.photos, InspectionFolder(root).load().single().photos)
+    }
+
+    @Test
     fun `loses at most the photo that was being written`() {
         val inspection = create().photoAt(-20.0, 100.0).photoAt(-20.0, 200.0)
         val file = root.listFiles()!!.single()

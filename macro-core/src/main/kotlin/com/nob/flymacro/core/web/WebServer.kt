@@ -41,8 +41,11 @@ interface LineLibrary {
 interface InspectionLibrary {
     val inspections: Inspections
 
-    /** Starts one with the lines that the map shows. Returns why it could not, or null. */
-    fun create(name: String, photoCoversM: Double): String?
+    /** How many photos a new one can start with, because they were taken when no inspection could get them. */
+    val waitingPhotos: Int
+
+    /** Starts one with the lines that the map shows, and maybe the waiting photos. Returns why it could not, or null. */
+    fun create(name: String, photoCoversM: Double, withWaiting: Boolean): String?
 
     /** Gives the photos to this one from now on, or to none. */
     fun use(id: String?)
@@ -176,7 +179,8 @@ class WebServer(
         val covers = request.query["covers"]?.toDoubleOrNull()?.takeIf { it in Inspection.PHOTO_COVERS_M }
         if (request.path.size == 2 && method == "POST") {
             val name = request.query["name"].orEmpty()
-            return done(inspections.create(name, covers ?: Inspection.USUAL_PHOTO_COVERS_M))
+            val withWaiting = request.query["waiting"] == "true"
+            return done(inspections.create(name, covers ?: Inspection.USUAL_PHOTO_COVERS_M, withWaiting))
         }
 
         val inspection = inspections.inspections.all.find { it.id == request.path.getOrNull(2) }
@@ -287,6 +291,7 @@ class WebServer(
     private fun state(): Map<String, Any?> {
         val version = version()
         val map = library.map
+        val waitingPhotos = inspections.waitingPhotos
         val inspections = inspections.inspections
         return mapOf(
             "version" to version,
@@ -294,6 +299,7 @@ class WebServer(
             "showTowers" to map.showTowers,
             "shownLines" to map.lines.size,
             "files" to map.files.map { describe(it, map) },
+            "waitingPhotos" to waitingPhotos,
             "inspections" to inspections.all.map { describe(it, isCurrent = it.id == inspections.currentId) },
         )
     }

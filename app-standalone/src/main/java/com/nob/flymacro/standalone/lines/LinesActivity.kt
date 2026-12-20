@@ -243,6 +243,10 @@ class LinesActivity : AppCompatActivity() {
             resources.getQuantityString(R.plurals.inspection_about, lines, lines)
         name.text = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())
         covers.text = Inspection.USUAL_PHOTO_COVERS_M.toInt().toString()
+        val waiting = InspectionStore.waitingPhotos
+        val withWaiting = view.findViewById<CheckBox>(R.id.with_waiting)
+        withWaiting.isVisible = waiting > 0
+        withWaiting.text = resources.getQuantityString(R.plurals.with_waiting, waiting, waiting)
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.new_inspection)
@@ -250,15 +254,15 @@ class LinesActivity : AppCompatActivity() {
             .setPositiveButton(R.string.create) { _, _ ->
                 val title = name.text.toString()
                 val coversM = covers.text.toString().toDoubleOrNull()?.takeIf { it in Inspection.PHOTO_COVERS_M }
-                create(title, coversM ?: Inspection.USUAL_PHOTO_COVERS_M)
+                create(title, coversM ?: Inspection.USUAL_PHOTO_COVERS_M, waiting > 0 && withWaiting.isChecked)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun create(name: String, photoCoversM: Double) {
+    private fun create(name: String, photoCoversM: Double, withWaiting: Boolean) {
         lifecycleScope.launch {
-            val problem = withContext(Dispatchers.IO) { InspectionStore.create(name, photoCoversM) }
+            val problem = withContext(Dispatchers.IO) { InspectionStore.create(name, photoCoversM, withWaiting) }
             if (problem != null) Toast.makeText(this@LinesActivity, problem, Toast.LENGTH_LONG).show()
         }
     }

@@ -41,6 +41,7 @@ class PhotoWatcher(private val onPhoto: (Shot?) -> Unit) {
         listen(CameraKey.KeyNewlyGeneratedMediaFile, camera) { file ->
             val now = shotNow(attitude).copy(fileNumber = file.file_no)
             counter.onSaved(file.identity, file.type in PHOTOS, now)?.let { photo ->
+                Log.i(TAG, "Photo ${file.file_no} of $camera")
                 onPhoto(photo.takeIf { it.position.latitude.isFinite() })
             }
         }

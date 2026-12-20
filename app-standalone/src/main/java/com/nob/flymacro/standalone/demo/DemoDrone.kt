@@ -232,6 +232,8 @@ class DemoDrone(val landscape: DemoLandscape) : DroneSource {
         publish(CameraKey.KeyCameraMode, CameraMode.PHOTO_NORMAL)
         publish(CameraKey.KeyShootPhotoMode, CameraShootPhotoMode.NORMAL)
         publish(CameraKey.KeyIsShootingPhoto, false)
+        // DJI's photo button does nothing until the camera says this.
+        publish(CameraKey.KeyShootPhotoNotAllowed, false)
         publish(CameraKey.KeyIsRecording, false)
         publish(CameraKey.KeyRecordingTime, 0)
         publish(CameraKey.KeyCameraZoomRatiosRange, ZoomRange(2, 5, 10, 20, 40, 80, 160, 200))

@@ -54,6 +54,9 @@ class FollowLine private constructor(
     internal fun flownM(place: GeoPoint): Double =
         legs.take(current).sumOf { it.lengthM } + legs[current].alongM(frame.toLocal(place))
 
+    /** How far to the side of its route a place is. */
+    internal fun offPathM(place: GeoPoint): Double = legs[current].rightM(frame.toLocal(place))
+
     override fun next(state: DroneState): MacroStep {
         val here = frame.toLocal(state.position)
         if (isTurning) {
@@ -142,8 +145,14 @@ class FollowLine private constructor(
         val MIN_AWAY = Setting("min-away", "Do not start closer than", "m", default = 5.0, min = 0.0, max = 50.0, step = 1.0)
         val MAX_LENGTH = Setting("max-length", "Longest flight", "m", default = 500.0, min = 50.0, max = 3000.0, step = 50.0)
         val NOSE = Setting.choice("nose", "Nose", Nose.entries.map { it.option }, default = Nose.SAME_ANGLE.ordinal)
-        val ADAPT = Setting.choice("adapt-length", "Stop where your last 10 flights did", listOf("No", "Yes"), default = 1)
-        override val settings = listOf(NOSE, SPEED, MIN_AWAY, MAX_LENGTH, ADAPT)
+        val LAST_FLIGHTS = Setting.choice(
+            "last-flights", "Stop where your last flights did",
+            listOf("0 (no)", "1 flight") + (2..LastFlights.MOST).map { "$it flights" }, default = LastFlights.MOST,
+        )
+        override val settings = listOf(NOSE, SPEED, MIN_AWAY, MAX_LENGTH, LAST_FLIGHTS)
+
+        /** Fewer flights do not tell what is usual, unless the pilot chose fewer. */
+        private const val ENOUGH_FLIGHTS = 3
 
         private const val DISTANCE_OK_M = 0.3
         private const val CORNER_M = 0.5
@@ -192,7 +201,7 @@ class FollowLine private constructor(
             if (sideM < minM) {
                 return MacroPlan.NotReady("Only ${sideM.toInt()} m to the side of the line, needs ${minM.toInt()}")
             }
-            val usualM = situation.usualFlightM?.takeIf { values[ADAPT] == 1.0 && it < values[MAX_LENGTH] }
+            val usualM = usualOf(situation.lastFlightsM, values[LAST_FLIGHTS].toInt())?.takeIf { it < values[MAX_LENGTH] }
             val maxM = usualM ?: values[MAX_LENGTH]
             val legs = place.route(maxM).zipWithNext(::Leg)
             val nose = Nose.entries[values[NOSE].toInt()]
@@ -214,6 +223,13 @@ class FollowLine private constructor(
                     MacroPlan.Ready(macro, "${macro.lengthM.roundToInt()} m $way$usual, ${sideM.roundToInt()} m from its side$level")
                 }
             }
+        }
+
+        /** The one in the middle of the last [count], so one odd flight does not change it. Null if there are too few. */
+        private fun usualOf(lengthsM: List<Double>, count: Int): Double? {
+            val sorted = lengthsM.takeLast(count).sorted()
+            if (sorted.isEmpty() || sorted.size < min(count, ENOUGH_FLIGHTS)) return null
+            return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
         }
 
         /**
