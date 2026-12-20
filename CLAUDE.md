@@ -163,6 +163,35 @@ Next: stick control, in DJI's simulator with a real drone, propellers off.
 Later: what the thermal lens sees, as a frame over the wide video. Let the pilot choose the angles of the pitch buttons.
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
 
+### Plan: flight types
+The first screen will let the pilot choose a type of flight: power lines, wall or odometer. Build the switcher first,
+because the others need it. Each one gets its own branch, and its own demo scene.
+
+Switcher:
+- Keep one `FlightActivity`. Video, map, camera buttons, zoom and laser are shared. A type only adds its macros, what it
+  draws on the map, its panel and its demo scene. Today `FlightActivity`, `MacroPanel` and `demo/` are tied to power lines.
+- Power lines is the first type, and works as before.
+- The app remembers the type in use, and opening it again after a crash goes straight to its flight screen. Choosing to
+  leave forgets it. Do not count on the app reopening by itself: Android often blocks that.
+- A macro never resumes by itself after a crash: the app offers to continue, and the pilot presses.
+
+Wall, for photogrammetry of a real wall, or for measuring gas across a "wall" of air:
+- The pilot sets points A, B, C and more if needed, from the map or with "set point here", which takes the drone's
+  position. Each point can be turned on and off, and keeps its height.
+- The drone flies A, B, C, then changes height by the rise, flies C, B, A, and so on.
+- The nose always faces the wind, whose direction the pilot sets. For gas only the sensor matters, not the camera.
+- Rise and speed are settings. The rise can be negative, to come back down. A maximum height is optional.
+- The pilot can send the drone to any of the points, at the height it was set, not at the height of a later pass.
+- To decide: where a negative rise stops (proposal: at the heights of the points), what happens at the drone's own height
+  limit, how the drone gets to a point without hitting something, and for photogrammetry, how the camera looks at the wall
+  with the nose in the wind (the Matrice 4TD may not turn its camera that far) and how often it takes photos.
+
+Odometer, two separate cameras with different lenses:
+- One button starts recording on both, and stops both. A second of difference is fine. Show clearly if one did not start.
+- Settings: the laser distance, and the pitch and yaw of each camera.
+- Good to have: both videos on screen at once. Check that the M300 sends both.
+- To ask: whether the laser distance is one that the pilot must fly to, or only a check.
+
 About the lines and inspections:
 - Only heights with `altitudeMode` absolute count. They are above sea level, so `FollowLine` only compares them with each
   other. Without them the drone stays level, whatever the ground does.
