@@ -9,7 +9,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nob.flymacro.core.drone.DroneState
 import com.nob.flymacro.core.drone.GeoPoint
-import com.nob.flymacro.core.drone.LocalFrame
 import com.nob.flymacro.core.inspection.Inspections
 import com.nob.flymacro.core.inspection.Shot
 import com.nob.flymacro.core.lines.LineMap
@@ -28,7 +27,6 @@ import com.nob.flymacro.standalone.types.FlightPart
 import com.nob.flymacro.standalone.types.FlightScreen
 import com.nob.flymacro.standalone.types.FlightSetup
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
 
 /** Inspects power lines: the pilot's lines on the map, and the inspection that gets the photos. */
 object PowerLines : FlightSetup {
@@ -39,15 +37,8 @@ object PowerLines : FlightSetup {
     override fun demoScene(): DemoScene = LineStore.map.selected?.let(DemoLandscape::nextTo)
         ?: DemoLandscape.madeUp(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
 
-    /** The selected line, if it is close enough to fly to, or a made-up one north of [home]. */
-    override fun simulatorScene(home: GeoPoint): DemoScene {
-        val frame = LocalFrame(home.latitude, home.longitude)
-        fun isNear(point: GeoPoint) = frame.toLocal(point).run { hypot(northM, eastM) } < NEAR_LINE_M
-        return LineStore.map.selected?.takeIf { it.points.any(::isNear) }?.let(DemoLandscape::nextTo)
-            ?: DemoLandscape.madeUp(home.latitude, home.longitude)
-    }
-
-    private const val NEAR_LINE_M = 3000.0
+    /** The lines that the map shows, where they really are. */
+    override fun simulatorScene(home: GeoPoint): DemoScene = DemoLandscape.around(home, LineStore.map.lines)
 
     override fun addTo(screen: FlightScreen): FlightPart = PowerLinesPart(screen)
 }

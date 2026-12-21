@@ -2,6 +2,7 @@ package com.nob.flymacro.standalone.demo
 
 import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.core.drone.LocalFrame
+import com.nob.flymacro.core.drone.LocalPoint
 import com.nob.flymacro.core.lines.PowerLine
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -14,7 +15,7 @@ import org.junit.Test
 class DemoLandscapeTest {
     private val landscape = DemoLandscape.madeUp(-38.95, -68.06)
 
-    /** South of the line and halfway between two towers, where the wires hang at 24 m. */
+    /** South of the line and halfway between two towers, where the wires hang at 11 m. */
     private val eye = Point(northM = 25.0, eastM = 60.0, upM = 40.0)
 
     private fun pitchTo(northM: Double, upM: Double) = -Math.toDegrees(atan2(eye.upM - upM, northM - eye.northM))
@@ -22,8 +23,8 @@ class DemoLandscapeTest {
     @Test
     fun `measures the wire it points at`() {
         for (northM in listOf(56.0, 60.0, 64.0)) {
-            val expected = hypot(northM - 25.0, 40.0 - 24.0)
-            val measured = landscape.laserDistance(eye, 0.0, pitchTo(northM, 24.0))!!
+            val expected = hypot(northM - 25.0, 40.0 - 11.0)
+            val measured = landscape.laserDistance(eye, 0.0, pitchTo(northM, 11.0))!!
             assertEquals("wire at $northM", expected, measured, 0.4)
         }
     }
@@ -31,14 +32,14 @@ class DemoLandscapeTest {
     @Test
     fun `measures the ground when it misses the wires`() {
         assertEquals(80.0, landscape.laserDistance(eye, 180.0, -30.0)!!, 0.01)
-        val underTheWires = pitchTo(56.0, 18.0)
+        val underTheWires = pitchTo(56.0, 5.0)
         val ground = 40.0 / -sin(Math.toRadians(underTheWires))
         assertEquals(ground, landscape.laserDistance(eye, 0.0, underTheWires)!!, 0.01)
     }
 
     @Test
     fun `measures a tower`() {
-        val inFront = Point(northM = 30.0, eastM = 0.0, upM = 32.0)
+        val inFront = Point(northM = 30.0, eastM = 0.0, upM = 19.0)
         assertEquals(30.0, landscape.laserDistance(inFront, 0.0, 0.0)!!, 0.1)
     }
 
@@ -61,9 +62,57 @@ class DemoLandscapeTest {
         // The long span got towers in between.
         val tops = own.beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
         assertEquals(listOf(0.0, 333.3, 666.7, 1000.0), tops.map { (it.northM * 10).roundToInt() / 10.0 })
-        assertEquals(listOf(32.0, 38.7, 45.3, 52.0), tops.map { (it.upM * 10).roundToInt() / 10.0 })
-        assertEquals("sees the tower", 60.0, own.laserDistance(Point(0.0, 0.0, 32.0), 270.0, 0.0)!!, 0.1)
+        assertEquals(listOf(19.0, 25.7, 32.3, 39.0), tops.map { (it.upM * 10).roundToInt() / 10.0 })
+        assertEquals("sees the tower", 60.0, own.laserDistance(Point(0.0, 0.0, 19.0), 270.0, 0.0)!!, 0.1)
         assertNull(own.madeUpFile)
         assertEquals(9, landscape.madeUpFile!!.towers.size)
+    }
+
+    private val home = GeoPoint(-38.0, -68.0, 0.0)
+    private val frame = LocalFrame(home.latitude, home.longitude)
+    private fun line(id: String, vararg places: Pair<Double, Double>, heights: List<Double>? = null) = PowerLine(
+        id, id, null,
+        places.mapIndexed { i, (northM, eastM) -> frame.toGeo(LocalPoint(northM, eastM, heights?.get(i) ?: 0.0)) },
+        hasHeights = heights != null,
+    )
+    private fun DemoScene.tops() = beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
+    private fun Double.tenths() = (this * 10).roundToInt() / 10.0
+
+    @Test
+    fun `in the simulator the pilot's lines are where they really are`() {
+        val scene = DemoLandscape.around(
+            home,
+            listOf(line("a", 100.0 to -200.0, 100.0 to 200.0), line("b", -300.0 to 50.0, -700.0 to 50.0)),
+        )
+        assertEquals(0.0, frame.toLocal(scene.home).run { hypot(northM, eastM) }, 0.01)
+        val tops = scene.tops().map { it.northM.tenths() to it.eastM.tenths() }.toSet()
+        assertEquals(setOf(100.0 to -200.0, 100.0 to 200.0, -300.0 to 50.0, -700.0 to 50.0), tops)
+        assertEquals("without heights", setOf(19.0), scene.tops().map { it.upM.tenths() }.toSet())
+        // Halfway between its towers, its wires hang at 11 m, the closest 4 m before the line.
+        assertEquals("sees line a", 96.0, scene.laserDistance(Point(0.0, 0.0, 11.0), 0.0, 0.0)!!, 0.5)
+    }
+
+    @Test
+    fun `in the simulator only the lines nearby show, with towers on the long spans`() {
+        val scene = DemoLandscape.around(
+            home,
+            listOf(line("near", 0.0 to 500.0, 0.0 to 3500.0, 0.0 to 9000.0), line("far", 5000.0 to 0.0, 9000.0 to 0.0)),
+        )
+        val easts = scene.tops().map { it.eastM.tenths() }
+        assertEquals(listOf(500.0, 875.0, 1250.0, 1625.0, 2000.0, 2375.0, 2750.0), easts)
+    }
+
+    @Test
+    fun `in the simulator the heights count from the corner closest to home`() {
+        val scene = DemoLandscape.around(
+            home,
+            listOf(line("climbs", 0.0 to -100.0, 0.0 to 300.0, heights = listOf(400.0, 410.0))),
+        )
+        assertEquals(listOf(19.0, 29.0), scene.tops().sortedBy { it.eastM }.map { it.upM.tenths() })
+    }
+
+    @Test
+    fun `in the simulator without lines nearby there is only the ground`() {
+        assertEquals(emptyList<Beam>(), DemoLandscape.around(home, emptyList()).beams)
     }
 }

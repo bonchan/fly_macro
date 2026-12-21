@@ -66,7 +66,7 @@ class MacrosInDemoTest {
     @Test
     fun `crossing shows the same wire from the other side at the same distance`() {
         hoverByTheTower()
-        aimAt(Point(northM = 60.0, eastM = 0.0, upM = 28.0))
+        aimAt(Point(northM = 60.0, eastM = 0.0, upM = 15.0))
         val before = look()
         val toLineM = 60.0 - drone.northM
 
