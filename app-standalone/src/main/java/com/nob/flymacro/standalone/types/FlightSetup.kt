@@ -10,6 +10,7 @@ import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.Situation
 import com.nob.flymacro.standalone.demo.DemoDrone
+import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.standalone.demo.DemoScene
 import com.nob.flymacro.standalone.flight.Camera
 import com.nob.flymacro.standalone.flight.MacroDrone
@@ -32,6 +33,12 @@ interface FlightSetup {
 
     /** What demo mode shows around the drone. */
     fun demoScene(): DemoScene
+
+    /**
+     * What the video shows in place of the bench while DJI's simulator runs on a real drone, around [home], where the
+     * simulated drone is when the simulator starts. Macros fly to real places there, so the scene must be where they go.
+     */
+    fun simulatorScene(home: GeoPoint): DemoScene
 
     /** Adds its part to a flight screen that is opening. */
     fun addTo(screen: FlightScreen): FlightPart

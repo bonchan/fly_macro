@@ -38,6 +38,7 @@ import com.nob.flymacro.standalone.controller.ThumbButton
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.demo.DemoVideoView
+import com.nob.flymacro.standalone.demo.SceneCameras
 import com.nob.flymacro.standalone.dji.DjiConnection
 import com.nob.flymacro.standalone.dji.SimulatorFlight
 import com.nob.flymacro.standalone.dji.djiType
@@ -103,6 +104,9 @@ class FlightActivity : AppCompatActivity() {
     /** Flies macros on a real drone, only while DJI's simulator runs on it. Null in demo mode. */
     private var simulatorFlight: SimulatorFlight? = null
     private val macroDrone: MacroDrone? get() = demo ?: simulatorFlight
+
+    /** Hide the real video while DJI's simulator runs. */
+    private val simulatedVideos = mutableListOf<View>()
 
     private val drawer by lazy { findViewById<DrawerLayout>(R.id.flight_root) }
     private val stage by lazy { findViewById<View>(R.id.stage) }
@@ -204,7 +208,10 @@ class FlightActivity : AppCompatActivity() {
         DemoMode.prepare(flightType)
         demo = DemoMode.drone.value
         DJISDKModel.setSource(demo)
-        if (demo == null) simulatorFlight = SimulatorFlight(DjiConnection.status.value.limits).also { it.start() }
+        if (demo == null) {
+            simulatorFlight = SimulatorFlight(DjiConnection.status.value.limits, flightType.setup::simulatorScene)
+                .also { it.start() }
+        }
 
         // DJI's settings panel cannot be rebuilt from saved state, so always start it clean. See onRestoreInstanceState.
         super.onCreate(null)
@@ -238,6 +245,8 @@ class FlightActivity : AppCompatActivity() {
                     if (!isFinishing) flightInUse.remember(flightType)
                 }
                 while (true) {
+                    val inSimulator = simulatorFlight?.world != null
+                    for (scene in simulatedVideos) scene.isVisible = inSimulator
                     macros.refresh()
                     part.refresh()
                     zoom.refresh()
@@ -282,14 +291,17 @@ class FlightActivity : AppCompatActivity() {
         if (sideBySide != null) listenToLens(smallVideo)
 
         val demo = demo
+        for (video in listOf(mainVideo, smallVideo)) {
+            // Right above the video, and below everything else. With a real drone, only while DJI's simulator runs.
+            val world: () -> SceneCameras? = if (demo != null) ({ demo }) else ({ simulatorFlight?.world })
+            val scene = DemoVideoView(this, world) { video.widgetModel.getCameraIndex() }
+            scene.isVisible = demo != null
+            video.addView(scene, 1, ConstraintLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (demo == null) simulatedVideos += scene
+        }
         if (demo == null) {
             MediaDataCenter.getInstance().cameraStreamManager.addAvailableCameraUpdatedListener(cameraListener)
         } else {
-            for (video in listOf(mainVideo, smallVideo)) {
-                // Right above the empty video, and below everything else.
-                val scene = DemoVideoView(this, demo) { video.widgetModel.getCameraIndex() }
-                video.addView(scene, 1, ConstraintLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            }
             cameras.onCamerasAvailable(demo.cameras)
         }
         DJINetworkManager.getInstance().addNetworkStatusListener(networkListener)

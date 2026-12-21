@@ -10,6 +10,7 @@ import com.nob.flymacro.core.drone.CameraState
 import com.nob.flymacro.core.odometer.OdometerConfig
 import com.nob.flymacro.core.odometer.Recorder
 import com.nob.flymacro.core.odometer.TwoRecorders
+import com.nob.flymacro.core.drone.GeoPoint
 import com.nob.flymacro.standalone.BuildConfig
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.demo.DemoRoad
@@ -32,6 +33,8 @@ object Odometer : FlightSetup {
     override val sideBySide = VideoSources(main = Camera.MAIN, small = Camera.RIGHT)
 
     override fun demoScene(): DemoScene = DemoRoad(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
+
+    override fun simulatorScene(home: GeoPoint): DemoScene = DemoRoad(home.latitude, home.longitude)
 
     override fun addTo(screen: FlightScreen): FlightPart = OdometerPart(screen)
 }

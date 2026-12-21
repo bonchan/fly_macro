@@ -34,6 +34,12 @@ object WallScan : FlightSetup {
         return DemoWall.near(store.wall, BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE) { store.wall }
     }
 
+    /** With the real wall, because the simulated drone flies to its points. */
+    override fun simulatorScene(home: GeoPoint): DemoScene {
+        val store = WallStore.of(isDemo = false)
+        return DemoWall.near(store.wall, home.latitude, home.longitude) { store.wall }
+    }
+
     override fun addTo(screen: FlightScreen): FlightPart = WallPart(screen)
 }
 

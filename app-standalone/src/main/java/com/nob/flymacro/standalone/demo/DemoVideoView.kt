@@ -14,10 +14,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.tan
 
-/** Draws what the demo drone "sees" of its [DemoScene]. */
+/** A [DemoScene], and where each camera looks at it from. */
+interface SceneCameras {
+    val scene: DemoScene
+
+    /** Any camera, also one the drone does not have. */
+    fun cameraAt(place: ComponentIndexType): DemoCamera
+}
+
+/** Draws what the demo drone, or the drone in DJI's simulator, "sees" of its [DemoScene]. Black while there is none. */
 class DemoVideoView(
     context: Context,
-    private val drone: DemoDrone,
+    private val world: () -> SceneCameras?,
     private val shownCamera: () -> ComponentIndexType,
 ) : View(context) {
 
@@ -43,8 +51,10 @@ class DemoVideoView(
     private var line = 1f
 
     override fun onDraw(canvas: Canvas) {
+        postInvalidateDelayed(FRAME_MS)
+        val world = world() ?: return canvas.drawColor(Color.BLACK)
         val fpv = shownCamera() == ComponentIndexType.FPV
-        view = drone.cameraAt(shownCamera())
+        view = world.cameraAt(shownCamera())
             .let { if (fpv) it.copy(yawDeg = 0.0, pitchDeg = 0.0, zoom = 1.0, shape = VIDEO_SHAPE) else it }
         pictureWidth = min(width.toDouble(), height * view.shape)
         pictureHeight = pictureWidth / view.shape
@@ -64,10 +74,9 @@ class DemoVideoView(
         canvas.drawRect(0f, top, pictureWidth.toFloat(), pictureHeight.toFloat(), paint)
 
         drawGround(canvas, colours)
-        drawFaces(canvas, colours.takeIf { isThermal })
-        drawBeams(canvas, drone.scene.beams, colours.line)
-        drawBeams(canvas, drone.scene.marks, colours.home)
-        postInvalidateDelayed(FRAME_MS)
+        drawFaces(canvas, world.scene, colours.takeIf { isThermal })
+        drawBeams(canvas, world.scene.beams, colours.line)
+        drawBeams(canvas, world.scene.marks, colours.home)
     }
 
     private fun perspectiveWith(focal: Double) =
@@ -91,8 +100,8 @@ class DemoVideoView(
     }
 
     /** [only] replaces their own colours. */
-    private fun drawFaces(canvas: Canvas, only: Colours?) {
-        for (face in drone.scene.faces.farthestFirst(eye)) {
+    private fun drawFaces(canvas: Canvas, scene: DemoScene, only: Colours?) {
+        for (face in scene.faces.farthestFirst(eye)) {
             val spots = perspective.outline(face)
             if (spots.isEmpty()) continue
             outline.rewind()

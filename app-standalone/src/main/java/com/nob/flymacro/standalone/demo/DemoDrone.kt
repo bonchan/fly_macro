@@ -86,7 +86,7 @@ data class DemoCamera(
  *
  * @property scene what it sees, and where it starts
  */
-class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSource, MacroDrone {
+class DemoDrone(override val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSource, MacroDrone, SceneCameras {
     val limits = limitsOf(M300)
     private val flight = SimulatedDrone(scene.home.latitude, scene.home.longitude, limits)
         .apply { heightLimitM = scene.heightLimitM }
@@ -128,7 +128,7 @@ class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSo
     val cameras = payloads.map { it.camera } + Camera.FPV
 
     /** What the camera at [place] sees. The FPV camera gets that of the main one. */
-    fun cameraAt(place: ComponentIndexType): DemoCamera = (payloads.find { it.place == place } ?: mainCamera).view
+    override fun cameraAt(place: ComponentIndexType): DemoCamera = (payloads.find { it.place == place } ?: mainCamera).view
 
     @Volatile
     override var state: DroneState = flight.state

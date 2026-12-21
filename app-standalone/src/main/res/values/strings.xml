@@ -191,8 +191,6 @@
     <string name="stop_macro_first">Stop the macro first</string>
     <string name="laser_distance">%1$.1f m</string>
     <string name="laser_no_distance">No laser distance</string>
-    <string name="laser_simulated">%1$.1f m to the simulated ground</string>
-    <string name="laser_no_ground">Tilt the camera down: the simulated ground is out of sight</string>
     <string name="macro_plan">%1$s: %2$s</string>
     <string name="button_unused">This button does nothing. Choose a macro for it in Macros.</string>
     <string name="macro_stop">Stop</string>

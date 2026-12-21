@@ -9,7 +9,10 @@ import com.nob.flymacro.core.drone.MoveCommand
 import com.nob.flymacro.core.macro.Macro
 import com.nob.flymacro.core.macro.MacroRunner
 import com.nob.flymacro.core.macro.MacroStatus
+import com.nob.flymacro.core.drone.GeoPoint
+import com.nob.flymacro.standalone.demo.DemoScene
 import com.nob.flymacro.standalone.demo.RemoteSticks
+import com.nob.flymacro.standalone.demo.SimulatedWorld
 import com.nob.flymacro.standalone.flight.Camera
 import com.nob.flymacro.standalone.flight.MacroDrone
 import dji.sdk.keyvalue.key.CameraKey
@@ -48,9 +51,13 @@ import kotlin.math.sqrt
  * when a macro starts and gives it back as soon as the macro ends, the pilot moves a stick or presses pause, the simulator
  * stops, the drone disconnects or DJI takes control back. Everything with DJI happens on its own thread, 10 times a second.
  *
+ * While the simulator runs, the video shows the [world] in place of the bench, and the laser measures it.
+ *
  * Call [start] once, and [stop] when the flight screen closes.
+ *
+ * @param sceneAround the scene of the type of flight, around where the simulated drone is when the simulator starts
  */
-class SimulatorFlight(limits: DroneLimits) : MacroDrone {
+class SimulatorFlight(limits: DroneLimits, private val sceneAround: (GeoPoint) -> DemoScene) : MacroDrone {
     private val drone = DJISDKModel.getInstance()
     private val listening = CompositeDisposable()
     private val sticks = RemoteSticks()
@@ -97,7 +104,12 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
 
     override val canFlyMacros: Boolean get() = isSimulatorOn
 
-    /** In DJI's simulator the real laser only sees the bench, so macros get [laserInSimulator] instead. */
+    /** What the video shows while the simulator runs, or null. */
+    @Volatile
+    var world: SimulatedWorld? = null
+        private set
+
+    /** In DJI's simulator the real laser only sees the bench, so macros get what it measures in the [world] instead. */
     override val simulatesLaser: Boolean get() = isSimulatorOn
 
     private val isConnected get() = connected
@@ -143,6 +155,7 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
         listening.dispose()
         drone.removeListener(this)
         centring?.dispose()
+        world?.stop()
         VirtualStickManager.getInstance().removeVirtualStickStateListener(controlListener)
     }
 
@@ -189,6 +202,7 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
 
     /** Only on [thread]. Gives control back after anything that ends the macro, whoever ended it. */
     private fun step() {
+        updateWorld()
         state = read()
         whyStopOnRealDrone(isConnected, isSimulatorRunning, lostControl)?.let(runner::stop)
         when {
@@ -199,6 +213,18 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
                 send(move.command)
                 if (move.centreCamera) centreCamera()
             }
+        }
+    }
+
+    /** Only on [thread]. A new one each time the simulator starts, because it may start somewhere else. */
+    private fun updateWorld() {
+        val world = world
+        val place = place?.toGeoPoint()
+        if (isSimulatorOn && world == null && place != null) {
+            this.world = SimulatedWorld(sceneAround(place.copy(heightM = 0.0))) { state }
+        } else if (!isSimulatorOn && world != null) {
+            this.world = null
+            world.stop()
         }
     }
 
@@ -250,23 +276,24 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
     /** What a macro knows about the drone, from what DJI last reported. */
     private fun read(): DroneState {
         val place = place?.toGeoPoint()
-        val heightM = place?.heightM ?: 0.0
         val measured = laser?.takeIf { it.laserMeasureState == LaserMeasureState.NORMAL }?.distance
-        return DroneState(
+        val state = DroneState(
             timeMs = SystemClock.elapsedRealtime(),
             latitude = place?.latitude ?: 0.0,
             longitude = place?.longitude ?: 0.0,
-            heightM = heightM,
+            heightM = place?.heightM ?: 0.0,
             headingDeg = headingDeg.mod(360.0),
             speedMps = velocity?.let { sqrt(it.x.squared() + it.y.squared() + it.z.squared()) } ?: 0.0,
             acceptsCommands = place != null && isFlying && mode !in BUSY_MODES,
             camera = CameraState(
                 yawDeg = cameraYawDeg,
                 pitchDeg = cameraPitchDeg,
-                laserM = if (simulatesLaser) laserInSimulator(heightM, cameraPitchDeg) else measured,
+                laserM = measured,
             ),
             heightLimitM = heightLimitM,
         )
+        if (!simulatesLaser) return state
+        return state.copy(camera = state.camera.copy(laserM = world?.laserM(state)))
     }
 
     /** Values arrive on DJI's threads. */
