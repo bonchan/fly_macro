@@ -153,6 +153,11 @@ class MacroPanel(
     }
 
     private fun laserText(): List<String> {
+        val drone = drone
+        if (drone != null && drone.simulatesLaser) {
+            val simulatedM = drone.state.camera.laserM ?: return listOf(activity.getString(R.string.laser_no_ground))
+            return listOf(activity.getString(R.string.laser_simulated, simulatedM))
+        }
         if (!laser.isPresent) return emptyList()
         val distanceM = laser.distanceM ?: return listOf(activity.getString(R.string.laser_no_distance))
         return listOf(activity.getString(R.string.laser_distance, distanceM))

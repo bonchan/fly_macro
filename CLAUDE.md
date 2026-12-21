@@ -75,8 +75,11 @@ Package `com.nob.flymacro.standalone`:
 - `dji/SimulatorFlight`: flies macros on a real drone, only while DJI's simulator runs on it (both
   `KeyIsSimulatorStarted` and `SimulatorManager` must say so). It takes DJI's stick control for each macro, in velocity
   mode relative to the nose (`StickAxes`), and gives it back when the macro ends, a stick moves, pause is pressed, the
-  simulator stops, the drone disconnects or DJI takes control back (`SimulatorGuard`). Photos taken in the simulator do
-  not count in inspections.
+  simulator stops, the drone disconnects or DJI takes control back (`SimulatorGuard`). It keeps what DJI reports as it
+  comes: `KeyManager.getValue` returned values that never changed. There the real laser only sees the bench, so macros
+  and the screen get the distance to flat ground at the take-off height instead (`laserInSimulator`): `CrossLine` then
+  crosses a line on the ground, as far below as the drone is high. Photos taken in the simulator do not count in
+  inspections.
 - `flight/FlightActivity`: the flight screen, the same for every type of flight, based on DJI's `DefaultLayoutActivity`.
   `CameraViews` decides what the camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to
   the video. A type of flight with `sideBySide` gets two large videos instead: the buttons, the zoom and DJI's widgets
@@ -213,8 +216,7 @@ Next: try the macros in DJI's simulator on the M300, propellers off. Check there
   and pitch, and does not say which way a positive yaw turns. `StickAxes` takes positive yaw as clockwise.
 - That a stick, the pause button and turning the simulator off give control back at once.
 - That both ways of telling the simulator runs agree. If one stays off, macros refuse to start.
-- In the simulator the camera and laser look at the bench: `CrossLine` cannot measure there. `FollowLine` and the wall
-  use only the position.
+- `CrossLine` with the simulated laser: fly up at least 5 m and tilt the camera down.
 
 Later: what the thermal lens sees, as a frame over the wide video. Let the pilot choose the angles of the pitch buttons.
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.

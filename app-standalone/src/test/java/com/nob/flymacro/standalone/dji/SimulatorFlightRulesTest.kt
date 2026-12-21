@@ -36,6 +36,21 @@ class SimulatorFlightRulesTest {
     }
 
     @Test
+    fun `the simulated laser looks at flat ground at the take-off height`() {
+        assertEquals(20.0, laserInSimulator(heightM = 10.0, pitchDeg = -30.0)!!, 1e-9)
+        assertEquals(10.0, laserInSimulator(heightM = 10.0, pitchDeg = -90.0)!!, 1e-9)
+    }
+
+    @Test
+    fun `the simulated laser measures nothing level, up, on the ground or too far`() {
+        assertNull(laserInSimulator(heightM = 10.0, pitchDeg = 0.0))
+        assertNull(laserInSimulator(heightM = 10.0, pitchDeg = 20.0))
+        assertNull(laserInSimulator(heightM = 0.0, pitchDeg = -45.0))
+        assertNull(laserInSimulator(heightM = 1.0, pitchDeg = -90.0))
+        assertNull(laserInSimulator(heightM = 100.0, pitchDeg = -2.0))
+    }
+
+    @Test
     fun `DJI taking control back stops the macro`() {
         assertEquals("paused", whyStopOnRealDrone(connected = true, simulatorOn = true, lostControl = "paused"))
     }

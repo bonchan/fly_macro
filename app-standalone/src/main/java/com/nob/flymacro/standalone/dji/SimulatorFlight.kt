@@ -18,7 +18,10 @@ import dji.sdk.keyvalue.key.DJIKeyInfo
 import dji.sdk.keyvalue.key.FlightControllerKey
 import dji.sdk.keyvalue.key.GimbalKey
 import dji.sdk.keyvalue.key.KeyTools
+import dji.sdk.keyvalue.value.camera.LaserMeasureInformation
 import dji.sdk.keyvalue.value.camera.LaserMeasureState
+import dji.sdk.keyvalue.value.common.LocationCoordinate3D
+import dji.sdk.keyvalue.value.common.Velocity3D
 import dji.sdk.keyvalue.value.flightcontroller.FlightControlAuthorityChangeReason
 import dji.sdk.keyvalue.value.flightcontroller.FlightCoordinateSystem
 import dji.sdk.keyvalue.value.flightcontroller.FlightMode
@@ -28,12 +31,12 @@ import dji.sdk.keyvalue.value.flightcontroller.VirtualStickFlightControlParam
 import dji.sdk.keyvalue.value.flightcontroller.YawControlMode
 import dji.v5.common.callback.CommonCallbacks
 import dji.v5.common.error.IDJIError
-import dji.v5.manager.KeyManager
 import dji.v5.manager.aircraft.simulator.SimulatorManager
 import dji.v5.manager.aircraft.virtualstick.VirtualStickManager
 import dji.v5.manager.aircraft.virtualstick.VirtualStickState
 import dji.v5.manager.aircraft.virtualstick.VirtualStickStateListener
 import dji.v5.ux.core.base.DJISDKModel
+import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.disposables.Disposable
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -48,7 +51,8 @@ import kotlin.math.sqrt
  * Call [start] once, and [stop] when the flight screen closes.
  */
 class SimulatorFlight(limits: DroneLimits) : MacroDrone {
-    private val keys = KeyManager.getInstance()
+    private val drone = DJISDKModel.getInstance()
+    private val listening = CompositeDisposable()
     private val sticks = RemoteSticks()
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "simulator-flight").apply { isDaemon = true } }
     private val runner = MacroRunner(limits) { macroStatus = it }
@@ -67,6 +71,19 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
     private var lastCentringMs = 0L
     private var centring: Disposable? = null
 
+    // What DJI last reported, kept as it comes: its cache is not always up to date.
+    @Volatile private var connected = false
+    @Volatile private var simulatorStarted = false
+    @Volatile private var place: LocationCoordinate3D? = null
+    @Volatile private var velocity: Velocity3D? = null
+    @Volatile private var headingDeg = 0.0
+    @Volatile private var isFlying = false
+    @Volatile private var mode: FlightMode? = null
+    @Volatile private var heightLimitM: Double? = null
+    @Volatile private var laser: LaserMeasureInformation? = null
+    @Volatile private var cameraYawDeg = 0.0
+    @Volatile private var cameraPitchDeg = 0.0
+
     @Volatile
     override var state: DroneState = read()
         private set
@@ -80,12 +97,13 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
 
     override val canFlyMacros: Boolean get() = isSimulatorOn
 
-    private val isConnected get() = keys.getValue(key(FlightControllerKey.KeyConnection)) == true
+    /** In DJI's simulator the real laser only sees the bench, so macros get [laserInSimulator] instead. */
+    override val simulatesLaser: Boolean get() = isSimulatorOn
+
+    private val isConnected get() = connected
 
     /** Both of DJI's ways of telling must agree. */
-    private val isSimulatorRunning
-        get() = keys.getValue(key(FlightControllerKey.KeyIsSimulatorStarted)) == true &&
-            SimulatorManager.getInstance().isSimulatorEnabled
+    private val isSimulatorRunning get() = simulatorStarted && SimulatorManager.getInstance().isSimulatorEnabled
 
     private val controlListener = object : VirtualStickStateListener {
         override fun onVirtualStickStateUpdate(stickState: VirtualStickState) {
@@ -101,9 +119,17 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
 
     fun start() {
         sticks.onPause = { stopMacro("you pressed pause") }
-        // DJI only keeps a value up to date while someone listens to it.
-        for (info in FLIGHT_KEYS) keys.listen(key(info), this, true) { _, _ -> }
-        for (info in CAMERA_KEYS) keys.listen(key(info, Camera.MAIN), this, true) { _, _ -> }
+        listen(key(FlightControllerKey.KeyConnection)) { connected = it }
+        listen(key(FlightControllerKey.KeyIsSimulatorStarted)) { simulatorStarted = it }
+        listen(key(FlightControllerKey.KeyAircraftLocation3D)) { place = it }
+        listen(key(FlightControllerKey.KeyAircraftVelocity)) { velocity = it }
+        listen(key(FlightControllerKey.KeyCompassHeading)) { headingDeg = it }
+        listen(key(FlightControllerKey.KeyIsFlying)) { isFlying = it }
+        listen(key(FlightControllerKey.KeyFlightMode)) { mode = it }
+        listen(key(FlightControllerKey.KeyHeightLimit)) { heightLimitM = it.toDouble() }
+        listen(key(CameraKey.KeyLaserMeasureInformation, Camera.MAIN)) { laser = it }
+        listen(key(GimbalKey.KeyYawRelativeToAircraftHeading, Camera.MAIN)) { cameraYawDeg = it }
+        listen(key(GimbalKey.KeyGimbalAttitude, Camera.MAIN)) { cameraPitchDeg = it.pitch ?: 0.0 }
         VirtualStickManager.getInstance().setVirtualStickStateListener(controlListener)
         thread.scheduleWithFixedDelay({ logErrors(::step) }, 0, STEP_MS, TimeUnit.MILLISECONDS)
     }
@@ -114,7 +140,8 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
         thread.execute { logErrors(::giveControlBack) }
         thread.shutdown()
         sticks.stop()
-        keys.cancelListen(this)
+        listening.dispose()
+        drone.removeListener(this)
         centring?.dispose()
         VirtualStickManager.getInstance().removeVirtualStickStateListener(controlListener)
     }
@@ -216,33 +243,35 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
         if (now - lastCentringMs < CENTRING_MS) return
         lastCentringMs = now
         centring?.dispose()
-        centring = DJISDKModel.getInstance().pointCamera(Camera.MAIN, state.camera.pitchDeg, yawDeg = 0.0)
+        centring = drone.pointCamera(Camera.MAIN, state.camera.pitchDeg, yawDeg = 0.0)
             .subscribe({}, { Log.w(TAG, "Could not centre the camera: $it") })
     }
 
-    /** What a macro knows about the drone, from what DJI's SDK last heard. */
+    /** What a macro knows about the drone, from what DJI last reported. */
     private fun read(): DroneState {
-        val place = keys.getValue(key(FlightControllerKey.KeyAircraftLocation3D))?.toGeoPoint()
-        val velocity = keys.getValue(key(FlightControllerKey.KeyAircraftVelocity))
-        val mode = keys.getValue(key(FlightControllerKey.KeyFlightMode))
-        val laser = keys.getValue(key(CameraKey.KeyLaserMeasureInformation, Camera.MAIN))
+        val place = place?.toGeoPoint()
+        val heightM = place?.heightM ?: 0.0
+        val measured = laser?.takeIf { it.laserMeasureState == LaserMeasureState.NORMAL }?.distance
         return DroneState(
             timeMs = SystemClock.elapsedRealtime(),
             latitude = place?.latitude ?: 0.0,
             longitude = place?.longitude ?: 0.0,
-            heightM = place?.heightM ?: 0.0,
-            headingDeg = (keys.getValue(key(FlightControllerKey.KeyCompassHeading)) ?: 0.0).mod(360.0),
+            heightM = heightM,
+            headingDeg = headingDeg.mod(360.0),
             speedMps = velocity?.let { sqrt(it.x.squared() + it.y.squared() + it.z.squared()) } ?: 0.0,
-            acceptsCommands = place != null &&
-                keys.getValue(key(FlightControllerKey.KeyIsFlying)) == true &&
-                mode !in BUSY_MODES,
+            acceptsCommands = place != null && isFlying && mode !in BUSY_MODES,
             camera = CameraState(
-                yawDeg = keys.getValue(key(GimbalKey.KeyYawRelativeToAircraftHeading, Camera.MAIN)) ?: 0.0,
-                pitchDeg = keys.getValue(key(GimbalKey.KeyGimbalAttitude, Camera.MAIN))?.pitch ?: 0.0,
-                laserM = laser?.takeIf { it.laserMeasureState == LaserMeasureState.NORMAL }?.distance,
+                yawDeg = cameraYawDeg,
+                pitchDeg = cameraPitchDeg,
+                laserM = if (simulatesLaser) laserInSimulator(heightM, cameraPitchDeg) else measured,
             ),
-            heightLimitM = keys.getValue(key(FlightControllerKey.KeyHeightLimit))?.toDouble(),
+            heightLimitM = heightLimitM,
         )
+    }
+
+    /** Values arrive on DJI's threads. */
+    private fun <T : Any> listen(key: DJIKey<T>, onChange: (T) -> Unit) {
+        listening.add(drone.addListener(key, this).subscribe({ onChange(it) }, { Log.w(TAG, "No data from the drone: $it") }))
     }
 
     private fun <T> key(info: DJIKeyInfo<T>): DJIKey<T> = KeyTools.createKey(info)
@@ -266,22 +295,6 @@ class SimulatorFlight(limits: DroneLimits) : MacroDrone {
         const val TAG = "SimulatorFlight"
         const val STEP_MS = 100L
         const val CENTRING_MS = 2000L
-
-        val FLIGHT_KEYS = listOf<DJIKeyInfo<*>>(
-            FlightControllerKey.KeyConnection,
-            FlightControllerKey.KeyIsSimulatorStarted,
-            FlightControllerKey.KeyAircraftLocation3D,
-            FlightControllerKey.KeyAircraftVelocity,
-            FlightControllerKey.KeyCompassHeading,
-            FlightControllerKey.KeyIsFlying,
-            FlightControllerKey.KeyFlightMode,
-            FlightControllerKey.KeyHeightLimit,
-        )
-        val CAMERA_KEYS = listOf<DJIKeyInfo<*>>(
-            CameraKey.KeyLaserMeasureInformation,
-            GimbalKey.KeyYawRelativeToAircraftHeading,
-            GimbalKey.KeyGimbalAttitude,
-        )
 
         /** DJI is flying the drone itself. */
         val BUSY_MODES = setOf(

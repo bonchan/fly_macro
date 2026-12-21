@@ -17,6 +17,9 @@ interface MacroDrone {
     /** Whether a macro may start now. A real drone outside DJI's simulator never flies them. */
     val canFlyMacros: Boolean
 
+    /** The laser distance in [state] is made up, not the camera's. */
+    val simulatesLaser: Boolean get() = false
+
     /** Does nothing if a macro is already running, and ends it at once if it cannot fly. */
     fun startMacro(macro: Macro)
 
