@@ -186,6 +186,10 @@ is not needed: no dependency uses the old support libraries. The UI kit's newer 
   https://developer.dji.com/api-reference-v5/android-api/Components/IVirtualStickManager/IVirtualStickManager.html
 - DJI's simulator runs inside a real drone. Without one, use demo mode. DJI already reports a connected product with
   only the controller on, so check `DjiConnection.status.droneConnected` instead.
+- The Smart Controller Enterprise (PM430) sends 192.168.41.x, 50.x, 100.x, 101.x and 120.x to its own internal link
+  (`usb0`), ahead of Wi-Fi. On a Wi-Fi network that uses one of those, the router and the computers cannot be reached:
+  no DNS, so no internet, no DJI registration (and so no sticks in demo mode), no map and no web page. Seen on
+  2026-12-21 with a network on 192.168.100.x. Use another network, such as Windows' mobile hotspot (192.168.137.x).
 - DJI recommends sending stick commands at 5 to 25 Hz. Its roll/pitch naming in velocity mode is confusing:
   check the table in
   https://developer.dji.com/doc/mobile-sdk-tutorial/en/Mobile-SDK/basic-introduction/basic-concepts/flight-controller.html
