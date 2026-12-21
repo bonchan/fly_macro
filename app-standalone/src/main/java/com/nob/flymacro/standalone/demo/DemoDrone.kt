@@ -13,6 +13,7 @@ import com.nob.flymacro.standalone.dji.M300
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.limitsOf
 import com.nob.flymacro.standalone.flight.Camera
+import com.nob.flymacro.standalone.flight.MacroDrone
 import com.nob.flymacro.standalone.flight.PHOTO_SHAPE
 import com.nob.flymacro.standalone.flight.VIDEO_SHAPE
 import dji.sdk.keyvalue.key.AirLinkKey
@@ -85,7 +86,7 @@ data class DemoCamera(
  *
  * @property scene what it sees, and where it starts
  */
-class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSource {
+class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSource, MacroDrone {
     val limits = limitsOf(M300)
     private val flight = SimulatedDrone(scene.home.latitude, scene.home.longitude, limits)
         .apply { heightLimitM = scene.heightLimitM }
@@ -129,20 +130,21 @@ class DemoDrone(val scene: DemoScene, hasRightCamera: Boolean = false) : DroneSo
     /** What the camera at [place] sees. The FPV camera gets that of the main one. */
     fun cameraAt(place: ComponentIndexType): DemoCamera = (payloads.find { it.place == place } ?: mainCamera).view
 
-    /** What a macro knows about this drone. */
     @Volatile
-    var state: DroneState = flight.state
+    override var state: DroneState = flight.state
         private set
 
     @Volatile
-    var macroStatus: MacroStatus = MacroStatus.Idle
+    override var macroStatus: MacroStatus = MacroStatus.Idle
         private set
+
+    override val canFlyMacros = true
 
     private val macros = MacroRunner(limits) { macroStatus = it }
 
-    fun startMacro(macro: Macro) = macros.start(macro)
+    override fun startMacro(macro: Macro) = macros.start(macro)
 
-    fun stopMacro(reason: String) = macros.stop(reason)
+    override fun stopMacro(reason: String) = macros.stop(reason)
 
     /** Call once. */
     fun start(sticks: StickSource) {

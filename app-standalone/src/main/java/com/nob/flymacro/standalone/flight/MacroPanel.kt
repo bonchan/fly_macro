@@ -15,7 +15,6 @@ import com.nob.flymacro.core.macro.MacroStatus
 import com.nob.flymacro.core.macro.MacroType
 import com.nob.flymacro.standalone.R
 import com.nob.flymacro.standalone.controller.SideButton
-import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.macros.ButtonAction
 import com.nob.flymacro.standalone.macros.MacroPreferences
 import com.nob.flymacro.standalone.macros.MacrosActivity
@@ -29,13 +28,13 @@ import com.nob.flymacro.standalone.types.open
  *
  * @param flight what the pilot flies for, which decides the macros
  * @param part tells the macros what they need to know, and hears about them
- * @param demo the simulated drone, or null for a real one, which cannot fly macros yet
+ * @param drone what flies the macros: the demo drone, or the real one while DJI's simulator runs on it
  */
 class MacroPanel(
     private val activity: Activity,
     private val flight: FlightType,
     private val part: FlightPart,
-    private val demo: DemoDrone?,
+    private val drone: MacroDrone?,
 ) {
     private val preferences = MacroPreferences(activity, flight)
     private val hasMacros = MacroCatalog.of(flight).isNotEmpty()
@@ -49,7 +48,7 @@ class MacroPanel(
     private var message: Toast? = null
 
     /** The last result the pilot was told about. */
-    private var toldStatus = demo?.macroStatus
+    private var toldStatus = drone?.macroStatus
 
     init {
         openManager.isVisible = hasMacros
@@ -65,7 +64,7 @@ class MacroPanel(
         }
     }
 
-    val isRunning get() = demo?.macroStatus is MacroStatus.Running
+    val isRunning get() = drone?.macroStatus is MacroStatus.Running
 
     /**
      * [camera] is the one whose laser to use, or null to leave the lasers to the type of flight, and [inMainVideo] whether
@@ -82,13 +81,14 @@ class MacroPanel(
         val action = preferences.actionOf(button)
         when {
             !hasMacros -> show(activity.getString(R.string.no_macros))
-            demo == null -> show(activity.getString(R.string.macros_only_in_demo))
-            isRunning -> demo.stopMacro("you pressed stop")
+            drone == null -> show(activity.getString(R.string.macros_only_in_demo))
+            isRunning -> drone.stopMacro("you pressed stop")
+            !drone.canFlyMacros -> show(activity.getString(R.string.macros_only_in_demo))
             else -> when (action) {
-                is ButtonAction.Fly -> when (val plan = plan(demo, action.type)) {
+                is ButtonAction.Fly -> when (val plan = plan(drone, action.type)) {
                     is MacroPlan.Ready -> {
-                        part.onMacroStart(plan.macro, demo.state)
-                        demo.startMacro(plan.macro)
+                        part.onMacroStart(plan.macro, drone.state)
+                        drone.startMacro(plan.macro)
                     }
                     is MacroPlan.NotReady -> show(plan.reason)
                 }
@@ -98,19 +98,20 @@ class MacroPanel(
         refresh()
     }
 
-    private fun plan(demo: DemoDrone, type: MacroType): MacroPlan =
-        type.plan(part.situation(demo.state), preferences.valuesOf(type))
+    private fun plan(drone: MacroDrone, type: MacroType): MacroPlan =
+        type.plan(part.situation(drone.state), preferences.valuesOf(type))
 
     fun refresh() {
         laser.refresh()
-        val status = demo?.macroStatus
-        if (demo != null && status != null) part.onMacroStatus(status, demo.state)
+        val drone = drone
+        val status = drone?.macroStatus
+        if (drone != null && status != null) part.onMacroStatus(status, drone.state)
         val running = status as? MacroStatus.Running
         val actions = macroButtons.mapValues { (side, _) -> preferences.actionOf(side) }
-        val plans = if (demo == null || running != null) {
+        val plans = if (drone == null || !drone.canFlyMacros || running != null) {
             emptyMap()
         } else {
-            actions.values.filterIsInstance<ButtonAction.Fly>().map { it.type }.distinct().associateWith { plan(demo, it) }
+            actions.values.filterIsInstance<ButtonAction.Fly>().map { it.type }.distinct().associateWith { plan(drone, it) }
         }
 
         openManager.isEnabled = running == null

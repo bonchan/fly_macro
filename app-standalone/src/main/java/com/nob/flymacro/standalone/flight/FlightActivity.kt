@@ -39,6 +39,7 @@ import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.demo.DemoVideoView
 import com.nob.flymacro.standalone.dji.DjiConnection
+import com.nob.flymacro.standalone.dji.SimulatorFlight
 import com.nob.flymacro.standalone.dji.djiType
 import com.nob.flymacro.standalone.dji.toCamera
 import com.nob.flymacro.standalone.types.FlightInUse
@@ -99,6 +100,10 @@ class FlightActivity : AppCompatActivity() {
     /** The simulated drone this screen was opened with, or null for the real one. It never changes: see [onCreate]. */
     private var demo: DemoDrone? = null
 
+    /** Flies macros on a real drone, only while DJI's simulator runs on it. Null in demo mode. */
+    private var simulatorFlight: SimulatorFlight? = null
+    private val macroDrone: MacroDrone? get() = demo ?: simulatorFlight
+
     private val drawer by lazy { findViewById<DrawerLayout>(R.id.flight_root) }
     private val stage by lazy { findViewById<View>(R.id.stage) }
     private val topBar by lazy { findViewById<TopBarPanelWidget>(R.id.panel_top_bar) }
@@ -137,7 +142,7 @@ class FlightActivity : AppCompatActivity() {
     private val cameras by lazy { CameraSwitcher(mainVideo, smallVideo, sideBySide, ::refresh) }
     private val flightInUse by lazy { FlightInUse.of(this) }
     private val part: FlightPart by lazy { flightType.setup.addTo(lent) }
-    private val macros by lazy { MacroPanel(this, flightType, part, demo) }
+    private val macros by lazy { MacroPanel(this, flightType, part, macroDrone) }
     private val zoom by lazy { CameraZoom(::showZoom, onFailure = { macros.show(getString(R.string.zoom_failed)) }) }
     private val pitchButtons by lazy {
         PitchButtons(
@@ -167,6 +172,8 @@ class FlightActivity : AppCompatActivity() {
     private val lent = object : FlightScreen {
         override val activity get() = this@FlightActivity
         override val demo get() = this@FlightActivity.demo
+        override val macroDrone get() = this@FlightActivity.macroDrone
+        override val isInSimulator get() = simulatorFlight?.isSimulatorOn == true
         override val map get() = this@FlightActivity.map
         override val mapButtons: ViewGroup get() = findViewById(R.id.map_buttons)
         override val panel: ViewGroup get() = findViewById(R.id.type_panel)
@@ -197,6 +204,7 @@ class FlightActivity : AppCompatActivity() {
         DemoMode.prepare(flightType)
         demo = DemoMode.drone.value
         DJISDKModel.setSource(demo)
+        if (demo == null) simulatorFlight = SimulatorFlight(DjiConnection.status.value.limits).also { it.start() }
 
         // DJI's settings panel cannot be rebuilt from saved state, so always start it clean. See onRestoreInstanceState.
         super.onCreate(null)
@@ -598,7 +606,7 @@ class FlightActivity : AppCompatActivity() {
 
     /** The pilot cannot see or stop a macro from another screen. */
     override fun onStop() {
-        demo?.stopMacro("you left the flight screen")
+        macroDrone?.stopMacro("you left the flight screen")
         super.onStop()
     }
 
@@ -620,6 +628,7 @@ class FlightActivity : AppCompatActivity() {
         DJINetworkManager.getInstance().removeNetworkStatusListener(networkListener)
         cameras.stop()
         macros.stop()
+        simulatorFlight?.stop()
         part.stop()
         zoom.stop()
         pitchButtons.stop()

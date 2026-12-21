@@ -12,6 +12,7 @@ import com.nob.flymacro.core.macro.Situation
 import com.nob.flymacro.standalone.demo.DemoDrone
 import com.nob.flymacro.standalone.demo.DemoScene
 import com.nob.flymacro.standalone.flight.Camera
+import com.nob.flymacro.standalone.flight.MacroDrone
 import com.nob.flymacro.standalone.flight.VideoSources
 import com.nob.flymacro.standalone.lines.PowerLines
 import com.nob.flymacro.standalone.odometer.Odometer
@@ -49,6 +50,12 @@ interface FlightScreen {
 
     /** The simulated drone, or null for the real one. */
     val demo: DemoDrone?
+
+    /** What flies the macros: the demo drone, or the real one while DJI's simulator runs on it. */
+    val macroDrone: MacroDrone?
+
+    /** A real drone is connected and DJI's simulator runs on it. */
+    val isInSimulator: Boolean
     val map: MapWidget
 
     /** A row of buttons, only visible with the large map. */

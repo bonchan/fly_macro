@@ -126,10 +126,12 @@ private class PowerLinesPart(private val screen: FlightScreen) : FlightPart {
 
     override fun onPhoto(photo: Shot?) {
         if (photo == null) return screen.show(activity.getString(R.string.photo_without_position))
-        screen.demo?.let {
+        screen.macroDrone?.let {
             lastFlights.onStatus(it.macroStatus, it.state)
             lastFlights.onPhoto(photo.position)
         }
+        // The camera sees the bench there, and the place is made up: it would mark real towers as done.
+        if (screen.isInSimulator) return screen.show(activity.getString(R.string.photo_in_simulator))
         LineStore.update { it.withPhotoAt(photo.position.latitude, photo.position.longitude) }
         InspectionStore.addPhoto(photo, LineStore.map.selected?.id, isDemo) { problem ->
             if (!activity.isDestroyed) screen.show(activity.getString(problem))
@@ -139,6 +141,6 @@ private class PowerLinesPart(private val screen: FlightScreen) : FlightPart {
     override fun refresh() = linesOnMap.refresh()
 
     override fun stop() {
-        screen.demo?.let { lastFlights.finish(it.state) }
+        screen.macroDrone?.let { lastFlights.finish(it.state) }
     }
 }

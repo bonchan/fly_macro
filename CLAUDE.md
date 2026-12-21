@@ -72,6 +72,11 @@ Package `com.nob.flymacro.standalone`:
   registered. It only counts after 5 seconds on that screen: one that crashes as it opens must not lock the pilot out.
 - `dji/DjiConnection`: SDK start-up, registration and what is connected, as a `StateFlow<DjiStatus>`. `limitsOf()` has
   the top speed of each drone, 15 m/s when it is not known.
+- `dji/SimulatorFlight`: flies macros on a real drone, only while DJI's simulator runs on it (both
+  `KeyIsSimulatorStarted` and `SimulatorManager` must say so). It takes DJI's stick control for each macro, in velocity
+  mode relative to the nose (`StickAxes`), and gives it back when the macro ends, a stick moves, pause is pressed, the
+  simulator stops, the drone disconnects or DJI takes control back (`SimulatorGuard`). Photos taken in the simulator do
+  not count in inspections.
 - `flight/FlightActivity`: the flight screen, the same for every type of flight, based on DJI's `DefaultLayoutActivity`.
   `CameraViews` decides what the camera buttons offer from what the drone announces, and `CameraSwitcher` applies it to
   the video. A type of flight with `sideBySide` gets two large videos instead: the buttons, the zoom and DJI's widgets
@@ -84,8 +89,8 @@ Package `com.nob.flymacro.standalone`:
   SDK, not as a key.
 - `macros/`: the macros manager (`MacrosActivity`), what a button can do (`ButtonAction`) and what the pilot chose
   (`MacroPreferences`). Each type of flight has its own buttons.
-- `flight/MacroPanel`: the macro buttons, and the laser's target and distance in the centre of the video. Macros only fly
-  in demo mode for now.
+- `flight/MacroPanel`: the macro buttons, and the laser's target and distance in the centre of the video. `MacroDrone` is what
+  flies them: the demo drone, or `SimulatorFlight`. A real drone outside DJI's simulator never flies a macro.
 - `flight/Laser`: the camera's laser, always on, so there is no button for it. `LaserKeeper` decides when to ask the camera
   to turn it on, at most every 5 seconds. Without a laser (`hasLaser` in `dji/DjiCameras`) nothing about it shows.
 - `flight/CameraZoom`: the zoom lens, also while the video shows the wide one. `ZoomGoal` has what the pilot asked for and
@@ -201,9 +206,15 @@ inspections with their progress, a web page to manage both, two macros in demo m
 line), the switcher for types of flight, the wall for measuring gas, and the odometer, both also in demo mode only.
 The user tried all three on the RC Plus 2 in demo mode, and wants the wall left as a beta for now. Not flown or tried
 with a real drone yet, the
-laser, the photos and the two cameras included. No stick control of a real drone yet.
+laser, the photos and the two cameras included. Macros on a real drone in DJI's simulator are written, not tried yet.
 
-Next: stick control, in DJI's simulator with a real drone, propellers off.
+Next: try the macros in DJI's simulator on the M300, propellers off. Check there:
+- The axes, with a slow move: forward must go forward and right to the right. DJI's page contradicts itself about roll
+  and pitch, and does not say which way a positive yaw turns. `StickAxes` takes positive yaw as clockwise.
+- That a stick, the pause button and turning the simulator off give control back at once.
+- That both ways of telling the simulator runs agree. If one stays off, macros refuse to start.
+- In the simulator the camera and laser look at the bench: `CrossLine` cannot measure there. `FollowLine` and the wall
+  use only the position.
 
 Later: what the thermal lens sees, as a frame over the wide video. Let the pilot choose the angles of the pitch buttons.
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.

@@ -128,6 +128,7 @@
     <string name="inspection_is_demo">%1$s: only demo photos count here</string>
     <string name="photo_too_far">Too far from the lines: this photo does not count</string>
     <string name="photo_not_saved">The photo could not be added to the inspection. Is there room on the controller?</string>
+    <string name="photo_in_simulator">Photos in DJI\'s simulator do not count in inspections</string>
     <string name="photo_without_position">The drone does not know where it is: this photo does not count</string>
 
     <!-- Wall -->
@@ -195,7 +196,7 @@
     <string name="macro_stop">Stop</string>
     <string name="macro_finished">%1$s finished</string>
     <string name="macro_stopped">%1$s stopped: %2$s</string>
-    <string name="macros_only_in_demo">Macros only fly in demo mode for now</string>
+    <string name="macros_only_in_demo">Macros only fly in demo mode, or on a real drone while DJI\'s simulator runs</string>
     <string name="zoom_ratio">%1$.1fx</string>
     <string name="zoom_failed">The camera did not accept the zoom</string>
     <string name="pitch">%1$+d°</string>
