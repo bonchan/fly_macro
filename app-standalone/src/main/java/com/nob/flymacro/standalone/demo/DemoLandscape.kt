@@ -11,8 +11,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * The scene of power lines: flat ground and lines. In demo mode one line, either made up or the pilot's own; in DJI's
- * simulator all of the pilot's lines, but only the towers near the drone, which change as it flies.
+ * The scene of power lines: flat ground and lines. Either a made-up line, or all of the pilot's lines, but then only the
+ * towers near the drone, which change as it flies. The same in demo mode and in DJI's simulator.
  *
  * @param lines the towers of each line: where it passes and how high its wires hang there
  * @param followsDrone draws only the towers within [REACH_M] of the drone, instead of all of [lines]
@@ -128,14 +128,13 @@ class DemoLandscape private constructor(
         private const val WIRE_PARTS = 12
 
         /**
-         * Of the pilot's own line in demo mode, as much as the video can draw. The files have only the corners, so a tower
-         * goes at each one and others in between, so that no span is longer than [MAX_SPAN_M]. Real ones are closer.
+         * The files have only the corners of the pilot's lines, so a tower goes at each one and others in between, so that
+         * no span is longer than this. Real ones are closer.
          */
-        private const val MAX_TOWERS = 40
         private const val MAX_SPAN_M = 300.0
 
         /**
-         * In DJI's simulator: how far from the drone the towers show, how far it flies before they are chosen again, and
+         * Of the pilot's lines: how far from the drone the towers show, how far it flies before they are chosen again, and
          * how many at most, the closest first, so that the video can still draw them.
          */
         private const val REACH_M = 1000.0
@@ -153,29 +152,24 @@ class DemoLandscape private constructor(
             followsDrone = false,
         )
 
-        /** Home is to the right of the start of [line]. */
-        fun nextTo(line: PowerLine): DemoLandscape {
+        /** For demo mode: home is to the right of the start of [line], and the video has it and all of [lines]. */
+        fun nextTo(line: PowerLine, lines: List<PowerLine>): DemoLandscape {
             val start = line.points.first()
             val frame = LocalFrame(start.latitude, start.longitude)
             val corners = withoutRepeats(line.points.map(frame::toLocal))
             if (corners.size < 2) return madeUp(start.latitude, start.longitude)
 
-            val (first, second) = corners
+            val second = corners[1]
             val lengthM = hypot(second.northM, second.eastM)
-            val homeNorthM = -second.eastM / lengthM * AWAY_M
-            val homeEastM = second.northM / lengthM * AWAY_M
-            val towers = towersAlong(
-                corners.map { wireAt(it, line.hasHeights, first.upM) - Point(homeNorthM, homeEastM, 0.0) },
-            )
-            val home = frame.toGeo(LocalPoint(homeNorthM, homeEastM, 0.0))
-            return DemoLandscape(home.copy(heightM = 0.0), listOf(towers.take(MAX_TOWERS)), isMadeUp = false, followsDrone = false)
+            val home = frame.toGeo(LocalPoint(-second.eastM / lengthM * AWAY_M, second.northM / lengthM * AWAY_M, 0.0))
+            return around(home.copy(heightM = 0.0), lines.filter { it.id != line.id } + line)
         }
 
         /**
-         * For DJI's simulator: the towers of the pilot's [lines] where they really are, around [home], where the simulator
-         * starts. They are all worked out here, and only drawn when near the drone. The macros fly to the real places, so
-         * the lines must be there. Their heights only count against each other, so the wires hang at the usual height at
-         * the corner closest to home.
+         * The towers of the pilot's [lines] where they really are, around [home]: in DJI's simulator, where it starts. They
+         * are all worked out here, and only drawn when near the drone. The macros fly to the real places, so the lines
+         * must be there. Their heights only count against each other, so the wires hang at the usual height at the corner
+         * closest to home.
          */
         fun around(home: GeoPoint, lines: List<PowerLine>): DemoLandscape {
             val frame = LocalFrame(home.latitude, home.longitude)

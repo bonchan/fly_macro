@@ -311,6 +311,7 @@ class DemoDrone(override val scene: DemoScene, hasRightCamera: Boolean = false) 
     private fun step(sticks: StickSource) {
         val macro = macros.next(state, sticks.sticks)
         flight.step(macro?.command ?: sticks.sticks.toCommand(sticks.mode, limits), STEP_MS)
+        scene.droneAt(Point(flight.northM, flight.eastM, flight.heightM))
         val withDials = read(RemoteControllerKey.KeyControllingGimbal)
         val turned = payloads.find { it.place == withDials } ?: mainCamera
         turned.gimbal.turn(sticks.turnDial * GIMBAL_DEG_PER_SEC, sticks.tiltDial * GIMBAL_DEG_PER_SEC, STEP_MS)

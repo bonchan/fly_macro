@@ -33,16 +33,17 @@ object PowerLines : FlightSetup {
     override val screens = mapOf(R.string.lines to LinesActivity::class.java)
     override val hasPitchButtons = true
 
-    /** Next to the selected line, or to a made-up one. */
-    override fun demoScene(): DemoScene = LineStore.map.selected?.let(DemoLandscape::nextTo)
+    /** Next to the selected line, with the others where they really are, or next to a made-up one. */
+    override fun demoScene(): DemoScene = LineStore.map.selected?.let { DemoLandscape.nextTo(it, uploadedLines()) }
         ?: DemoLandscape.madeUp(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
 
+    override fun simulatorScene(home: GeoPoint): DemoScene = DemoLandscape.around(home, uploadedLines())
+
     /**
-     * All the lines the pilot uploaded, where they really are. Also those that the map hides, for example because the
-     * inspection in use does not have them: they are still there.
+     * All the lines the pilot uploaded. Also those that the map hides, for example because the inspection in use does
+     * not have them: they are still there.
      */
-    override fun simulatorScene(home: GeoPoint): DemoScene =
-        DemoLandscape.around(home, LineStore.map.files.filter { it.canDelete }.flatMap { it.lines })
+    private fun uploadedLines() = LineStore.map.files.filter { it.canDelete }.flatMap { it.lines }
 
     override fun addTo(screen: FlightScreen): FlightPart = PowerLinesPart(screen)
 }

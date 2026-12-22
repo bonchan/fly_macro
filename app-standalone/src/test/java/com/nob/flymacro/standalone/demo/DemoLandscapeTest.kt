@@ -54,12 +54,13 @@ class DemoLandscapeTest {
     fun `puts home next to the pilot's own line`() {
         // Runs north for 1000 m and climbs 20 m, so home is to the east of it.
         val points = listOf(GeoPoint(-38.0, -68.0, 400.0), GeoPoint(-38.0, -68.0, 400.0), GeoPoint(-37.991017, -68.0, 420.0))
-        val own = DemoLandscape.nextTo(PowerLine("id", "name", null, points, hasHeights = true))
+        val own = DemoLandscape.nextTo(PowerLine("id", "name", null, points, hasHeights = true), emptyList())
         val start = LocalFrame(own.home.latitude, own.home.longitude).toLocal(points.first())
         assertEquals(0.0, start.northM, 0.1)
         assertEquals(-60.0, start.eastM, 0.1)
 
-        // The long span got towers in between.
+        // The long span got towers in between. From halfway, they are all within 1 km.
+        own.droneAt(Point(500.0, 0.0, 0.0))
         val tops = own.beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
         assertEquals(listOf(0.0, 250.0, 500.0, 750.0, 1000.0), tops.map { (it.northM * 10).roundToInt() / 10.0 })
         assertEquals(listOf(19.0, 24.0, 29.0, 34.0, 39.0), tops.map { (it.upM * 10).roundToInt() / 10.0 })
@@ -78,6 +79,18 @@ class DemoLandscapeTest {
     private fun DemoScene.from(northM: Double, eastM: Double) = apply { droneAt(Point(northM, eastM, 0.0)) }
     private fun DemoScene.tops() = beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
     private fun Double.tenths() = (this * 10).roundToInt() / 10.0
+
+    @Test
+    fun `in demo mode the other lines are where they really are`() {
+        val scene = DemoLandscape.nextTo(
+            line("own", 0.0 to 0.0, 0.0 to 500.0),
+            listOf(line("own", 0.0 to 0.0, 0.0 to 500.0), line("near", 200.0 to -300.0, 200.0 to 300.0), line("far", 3000.0 to 0.0, 3000.0 to 200.0)),
+        ).from(0.0, 0.0)
+        // Home is 60 m to the right of the start of its line, which goes east.
+        assertEquals(-60.0, frame.toLocal(scene.home).northM, 0.1)
+        val tops = scene.tops().map { it.northM.tenths() to it.eastM.tenths() }.toSet()
+        assertEquals(setOf(60.0 to 0.0, 60.0 to 250.0, 60.0 to 500.0, 260.0 to -300.0, 260.0 to 0.0, 260.0 to 300.0), tops)
+    }
 
     @Test
     fun `in the simulator the pilot's lines are where they really are`() {

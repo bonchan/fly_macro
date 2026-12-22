@@ -118,9 +118,10 @@ Package `com.nob.flymacro.standalone`:
   is one of the two cameras: its angles, laser and recording.
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video draws
-  and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the selected
-  line, or a made-up one if there is none. In DJI's simulator it has all the lines the pilot uploaded instead, also those the map hides, but
-  only the towers within 1 km of the drone, chosen again as it flies, and the wires between them. A tower
+  and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: home next to
+  the selected line, or a made-up line if there is none. With the pilot's lines, demo mode and DJI's simulator have all
+  of them, also those the map hides, but only the towers within 1 km of the drone, chosen again as it flies, and the
+  wires between them. A tower
   goes at each corner of a line, and others in between so that no span is longer than 300 m. `DemoWall` is that of the wall: a stack that leaks gas, which blows where the
   pilot set the wind, and a post for each point. Only there does the demo drone have a height limit. `DemoRoad` is that of
   the odometer: a road with boxes as cars, and a second camera on the drone. `Perspective` is the geometry of the demo
