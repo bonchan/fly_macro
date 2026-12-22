@@ -94,19 +94,21 @@ class DemoLandscapeTest {
     }
 
     @Test
-    fun `in the simulator only the lines near the drone show, with towers on the long spans`() {
+    fun `in the simulator only the towers near the drone show, with more on the long spans`() {
         val scene = DemoLandscape.around(
             home,
             listOf(line("near", 0.0 to 500.0, 0.0 to 3350.0, 0.0 to 9000.0), line("far", 5000.0 to 0.0, 9000.0 to 0.0)),
         )
         assertEquals("nothing before it knows where the drone is", emptyList<Beam>(), scene.beams)
-        // Whole spans, as long as they pass within 1 km.
-        assertEquals(listOf(500.0, 785.0, 1070.0), scene.from(0.0, 0.0).tops().map { it.eastM.tenths() })
+        assertEquals(listOf(500.0, 785.0), scene.from(0.0, 0.0).tops().map { it.eastM.tenths() })
         assertEquals(
             "the corner at 3350, then towers every 297.4 m",
-            listOf(1925.0, 2210.0, 2495.0, 2780.0, 3065.0, 3350.0, 3647.4, 3944.7, 4242.1),
+            listOf(2210.0, 2495.0, 2780.0, 3065.0, 3350.0, 3647.4, 3944.7),
             scene.from(0.0, 3100.0).tops().map { it.eastM.tenths() },
         )
+        // A tower alone, without the wires to the next, which is too far.
+        assertEquals(listOf(500.0), scene.from(0.0, -300.0).tops().map { it.eastM.tenths() })
+        assertEquals(emptyList<Beam>(), scene.beams.filter { it.isWire })
     }
 
     @Test

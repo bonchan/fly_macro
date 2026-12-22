@@ -12,10 +12,10 @@ import kotlin.math.max
 
 /**
  * The scene of power lines: flat ground and lines. In demo mode one line, either made up or the pilot's own; in DJI's
- * simulator all of the pilot's lines, but only the part near the drone, which changes as it flies.
+ * simulator all of the pilot's lines, but only the towers near the drone, which change as it flies.
  *
  * @param lines the towers of each line: where it passes and how high its wires hang there
- * @param followsDrone draws only what is within [REACH_M] of the drone, instead of all of [lines]
+ * @param followsDrone draws only the towers within [REACH_M] of the drone, instead of all of [lines]
  */
 class DemoLandscape private constructor(
     override val home: GeoPoint,
@@ -24,7 +24,7 @@ class DemoLandscape private constructor(
     private val followsDrone: Boolean,
 ) : DemoScene {
 
-    /** Where the drone was when the lines nearby were last chosen. */
+    /** Where the drone was when the towers nearby were last chosen. */
     private var drawnAround: Point? = null
 
     @Volatile
@@ -55,23 +55,23 @@ class DemoLandscape private constructor(
     }
 
     /**
-     * The spans of [lines] that pass within [REACH_M] of [drone], the closest first up to [MAX_NEAR_SPANS]: for each
-     * stretch of a line, which line it is and which of its towers.
+     * The towers of [lines] within [REACH_M] of [drone], the closest first up to [MAX_NEAR_TOWERS]: for each stretch of
+     * a line, which line it is and which of its towers. The wires only go between two of them.
      */
     private fun near(drone: Point): List<Pair<Int, IntRange>> {
         val kept = lines.withIndex().flatMap { (line, towers) ->
-            (1..towers.lastIndex).map { span -> Triple(line, span, distance(drone, towers[span - 1], towers[span])) }
-        }.filter { it.third <= REACH_M }.sortedBy { it.third }.take(MAX_NEAR_SPANS).map { it.first to it.second }.toSet()
+            towers.mapIndexed { i, tower -> Triple(line, i, hypot(tower.northM - drone.northM, tower.eastM - drone.eastM)) }
+        }.filter { it.third <= REACH_M }.sortedBy { it.third }.take(MAX_NEAR_TOWERS).map { it.first to it.second }.toSet()
 
         return buildList {
             for ((line, towers) in lines.withIndex()) {
                 var first: Int? = null
-                // Span i goes from tower i - 1 to tower i. The last turn, past the end, closes the last stretch.
-                for (span in 1..towers.size) {
-                    val isNear = (line to span) in kept
-                    if (isNear && first == null) first = span - 1
+                // The last turn, past the end, closes the last stretch.
+                for (i in 0..towers.size) {
+                    val isNear = (line to i) in kept
+                    if (isNear && first == null) first = i
                     if (!isNear && first != null) {
-                        add(line to first..span - 1)
+                        add(line to (first until i))
                         first = null
                     }
                 }
@@ -135,12 +135,12 @@ class DemoLandscape private constructor(
         private const val MAX_SPAN_M = 300.0
 
         /**
-         * In DJI's simulator: how far from the drone the lines show, how far it flies before they are chosen again, and
-         * how many spans at most, the closest first, so that the video can still draw them.
+         * In DJI's simulator: how far from the drone the towers show, how far it flies before they are chosen again, and
+         * how many at most, the closest first, so that the video can still draw them.
          */
         private const val REACH_M = 1000.0
         private const val REDRAW_M = 50.0
-        private const val MAX_NEAR_SPANS = 400
+        private const val MAX_NEAR_TOWERS = 500
 
         /** The ground is flat, so a line that descends a lot would end below it. */
         private const val MIN_WIRE_M = 8.0
@@ -172,9 +172,10 @@ class DemoLandscape private constructor(
         }
 
         /**
-         * For DJI's simulator: the pilot's [lines] where they really are, around [home], where the simulator starts. The
-         * macros fly to the real places, so the lines must be there. Their heights only count against each other, so the
-         * wires hang at the usual height at the corner closest to home.
+         * For DJI's simulator: the towers of the pilot's [lines] where they really are, around [home], where the simulator
+         * starts. They are all worked out here, and only drawn when near the drone. The macros fly to the real places, so
+         * the lines must be there. Their heights only count against each other, so the wires hang at the usual height at
+         * the corner closest to home.
          */
         fun around(home: GeoPoint, lines: List<PowerLine>): DemoLandscape {
             val frame = LocalFrame(home.latitude, home.longitude)
@@ -211,17 +212,6 @@ class DemoLandscape private constructor(
                 for (part in 1..parts) towers += from + span * (part / parts.toDouble())
             }
             return towers
-        }
-
-        /** On the ground, how far [place] is from the span between [from] and [to]. */
-        private fun distance(place: Point, from: Point, to: Point): Double {
-            val spanNorth = to.northM - from.northM
-            val spanEast = to.eastM - from.eastM
-            val north = place.northM - from.northM
-            val east = place.eastM - from.eastM
-            val length2 = spanNorth * spanNorth + spanEast * spanEast
-            val share = if (length2 == 0.0) 0.0 else ((north * spanNorth + east * spanEast) / length2).coerceIn(0.0, 1.0)
-            return hypot(north - spanNorth * share, east - spanEast * share)
         }
     }
 }

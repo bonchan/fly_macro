@@ -37,8 +37,12 @@ object PowerLines : FlightSetup {
     override fun demoScene(): DemoScene = LineStore.map.selected?.let(DemoLandscape::nextTo)
         ?: DemoLandscape.madeUp(BuildConfig.START_LATITUDE, BuildConfig.START_LONGITUDE)
 
-    /** The lines that the map shows, where they really are. */
-    override fun simulatorScene(home: GeoPoint): DemoScene = DemoLandscape.around(home, LineStore.map.lines)
+    /**
+     * All the lines the pilot uploaded, where they really are. Also those that the map hides, for example because the
+     * inspection in use does not have them: they are still there.
+     */
+    override fun simulatorScene(home: GeoPoint): DemoScene =
+        DemoLandscape.around(home, LineStore.map.files.filter { it.canDelete }.flatMap { it.lines })
 
     override fun addTo(screen: FlightScreen): FlightPart = PowerLinesPart(screen)
 }
