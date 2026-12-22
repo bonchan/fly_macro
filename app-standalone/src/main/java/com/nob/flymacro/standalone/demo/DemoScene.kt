@@ -40,6 +40,9 @@ interface DemoScene {
     /** The drone does not climb higher than this. Null for no limit. */
     val heightLimitM: Double? get() = null
 
+    /** Where the drone is now. A scene too large to draw whole then keeps only what is near it. */
+    fun droneAt(place: Point) {}
+
     /**
      * What a laser at [eye] would measure, or null if it hits nothing in its range. Passing within a degree of a beam is
      * enough, so wires are easier to hit than in real life.

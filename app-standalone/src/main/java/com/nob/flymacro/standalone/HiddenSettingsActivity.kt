@@ -14,6 +14,9 @@ import com.nob.flymacro.standalone.controller.SideButton
 import com.nob.flymacro.standalone.demo.DemoMode
 import com.nob.flymacro.standalone.dji.DjiConnection
 import kotlinx.coroutines.flow.combine
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Demo mode and checks for development. Opened with ten taps on the title of the first screen. */
@@ -24,6 +27,10 @@ class HiddenSettingsActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_hidden_settings)
         padForSystemBars(findViewById(R.id.hidden_settings))
+        findViewById<TextView>(R.id.build_time).text = getString(
+            R.string.built_at,
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(BuildConfig.BUILD_TIME)),
+        )
 
         val hasSideButtons = SideButton.existOn(Build.MODEL)
         findViewById<TextView>(R.id.controller_model).text = getString(

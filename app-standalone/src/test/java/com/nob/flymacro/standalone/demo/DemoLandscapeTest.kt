@@ -61,8 +61,8 @@ class DemoLandscapeTest {
 
         // The long span got towers in between.
         val tops = own.beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
-        assertEquals(listOf(0.0, 333.3, 666.7, 1000.0), tops.map { (it.northM * 10).roundToInt() / 10.0 })
-        assertEquals(listOf(19.0, 25.7, 32.3, 39.0), tops.map { (it.upM * 10).roundToInt() / 10.0 })
+        assertEquals(listOf(0.0, 250.0, 500.0, 750.0, 1000.0), tops.map { (it.northM * 10).roundToInt() / 10.0 })
+        assertEquals(listOf(19.0, 24.0, 29.0, 34.0, 39.0), tops.map { (it.upM * 10).roundToInt() / 10.0 })
         assertEquals("sees the tower", 60.0, own.laserDistance(Point(0.0, 0.0, 19.0), 270.0, 0.0)!!, 0.1)
         assertNull(own.madeUpFile)
         assertEquals(9, landscape.madeUpFile!!.towers.size)
@@ -75,6 +75,7 @@ class DemoLandscapeTest {
         places.mapIndexed { i, (northM, eastM) -> frame.toGeo(LocalPoint(northM, eastM, heights?.get(i) ?: 0.0)) },
         hasHeights = heights != null,
     )
+    private fun DemoScene.from(northM: Double, eastM: Double) = apply { droneAt(Point(northM, eastM, 0.0)) }
     private fun DemoScene.tops() = beams.filter { !it.isWire && it.from.upM == 0.0 }.map { it.to }.distinct()
     private fun Double.tenths() = (this * 10).roundToInt() / 10.0
 
@@ -82,24 +83,30 @@ class DemoLandscapeTest {
     fun `in the simulator the pilot's lines are where they really are`() {
         val scene = DemoLandscape.around(
             home,
-            listOf(line("a", 100.0 to -200.0, 100.0 to 200.0), line("b", -300.0 to 50.0, -700.0 to 50.0)),
-        )
+            listOf(line("a", 100.0 to -140.0, 100.0 to 140.0), line("b", -300.0 to 50.0, -580.0 to 50.0)),
+        ).from(0.0, 0.0)
         assertEquals(0.0, frame.toLocal(scene.home).run { hypot(northM, eastM) }, 0.01)
         val tops = scene.tops().map { it.northM.tenths() to it.eastM.tenths() }.toSet()
-        assertEquals(setOf(100.0 to -200.0, 100.0 to 200.0, -300.0 to 50.0, -700.0 to 50.0), tops)
+        assertEquals(setOf(100.0 to -140.0, 100.0 to 140.0, -300.0 to 50.0, -580.0 to 50.0), tops)
         assertEquals("without heights", setOf(19.0), scene.tops().map { it.upM.tenths() }.toSet())
         // Halfway between its towers, its wires hang at 11 m, the closest 4 m before the line.
         assertEquals("sees line a", 96.0, scene.laserDistance(Point(0.0, 0.0, 11.0), 0.0, 0.0)!!, 0.5)
     }
 
     @Test
-    fun `in the simulator only the lines nearby show, with towers on the long spans`() {
+    fun `in the simulator only the lines near the drone show, with towers on the long spans`() {
         val scene = DemoLandscape.around(
             home,
-            listOf(line("near", 0.0 to 500.0, 0.0 to 3500.0, 0.0 to 9000.0), line("far", 5000.0 to 0.0, 9000.0 to 0.0)),
+            listOf(line("near", 0.0 to 500.0, 0.0 to 3350.0, 0.0 to 9000.0), line("far", 5000.0 to 0.0, 9000.0 to 0.0)),
         )
-        val easts = scene.tops().map { it.eastM.tenths() }
-        assertEquals(listOf(500.0, 875.0, 1250.0, 1625.0, 2000.0, 2375.0, 2750.0), easts)
+        assertEquals("nothing before it knows where the drone is", emptyList<Beam>(), scene.beams)
+        // Whole spans, as long as they pass within 1 km.
+        assertEquals(listOf(500.0, 785.0, 1070.0), scene.from(0.0, 0.0).tops().map { it.eastM.tenths() })
+        assertEquals(
+            "the corner at 3350, then towers every 297.4 m",
+            listOf(1925.0, 2210.0, 2495.0, 2780.0, 3065.0, 3350.0, 3647.4, 3944.7, 4242.1),
+            scene.from(0.0, 3100.0).tops().map { it.eastM.tenths() },
+        )
     }
 
     @Test
@@ -107,12 +114,12 @@ class DemoLandscapeTest {
         val scene = DemoLandscape.around(
             home,
             listOf(line("climbs", 0.0 to -100.0, 0.0 to 300.0, heights = listOf(400.0, 410.0))),
-        )
-        assertEquals(listOf(19.0, 29.0), scene.tops().sortedBy { it.eastM }.map { it.upM.tenths() })
+        ).from(0.0, 0.0)
+        assertEquals(listOf(19.0, 24.0, 29.0), scene.tops().sortedBy { it.eastM }.map { it.upM.tenths() })
     }
 
     @Test
     fun `in the simulator without lines nearby there is only the ground`() {
-        assertEquals(emptyList<Beam>(), DemoLandscape.around(home, emptyList()).beams)
+        assertEquals(emptyList<Beam>(), DemoLandscape.around(home, emptyList()).from(0.0, 0.0).beams)
     }
 }

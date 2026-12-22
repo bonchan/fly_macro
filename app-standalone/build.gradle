@@ -34,6 +34,8 @@ android {
         manifestPlaceholders["DJI_API_KEY"] = djiApiKey
         buildConfigField 'double', 'START_LATITUDE', "$startLatitude"
         buildConfigField 'double', 'START_LONGITUDE', "$startLongitude"
+        // Shown in the hidden settings, to tell whether the controller has the latest build.
+        buildConfigField 'long', 'BUILD_TIME', "${System.currentTimeMillis()}L"
         ndk {
             // DJI's SDK only supports this processor type, so the app does not run on a PC emulator.
             //noinspection ChromeOsAbiSupport

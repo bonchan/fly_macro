@@ -80,6 +80,7 @@ class SimulatedWorld(override val scene: DemoScene, private val drone: () -> Dro
 
     private fun view(state: DroneState, yawDeg: Double, pitchDeg: Double): DemoCamera {
         val place = frame.toLocal(GeoPoint(state.latitude, state.longitude, state.heightM))
+        scene.droneAt(Point(place.northM, place.eastM, state.heightM))
         return DemoCamera(
             northM = place.northM,
             eastM = place.eastM,

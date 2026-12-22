@@ -66,7 +66,8 @@ If it needs to know something new, add it to `Situation`. A type of flight can h
 Package `com.nob.flymacro.standalone`:
 - `FlyMacroApp`: unpacks DJI's SDK, then starts it. The order matters.
 - `MainActivity`: first screen, with the connection status and a row of buttons for each type of flight. Ten taps on the
-  title open `HiddenSettingsActivity` (demo mode, and the name of the last controller button pressed).
+  title open `HiddenSettingsActivity` (demo mode, the name of the last controller button pressed, and when the app
+  was built, to tell whether the controller has the latest build).
 - `types/`: `FlightSetup` is what a type of flight adds to the app, and `FlightPart` what it adds to an open flight screen.
   `FlightInUse` remembers the type, so after a crash `MainActivity` goes back to its flight screen as soon as DJI's SDK is
   registered. It only counts after 5 seconds on that screen: one that crashes as it opens must not lock the pilot out.
@@ -118,7 +119,8 @@ Package `com.nob.flymacro.standalone`:
 - `demo/`: demo mode. `DemoDrone` answers DJI's widgets in place of a drone, through `DJISDKModel.setSource()`.
   `DemoMode` refuses to start with a drone connected and ends when one connects. `DemoScene` is what the demo video draws
   and the demo laser measures, different for each type of flight. `DemoLandscape` is that of power lines: the selected
-  line, or a made-up one if there is none. In DJI's simulator it has all the lines nearby instead. `DemoWall` is that of the wall: a stack that leaks gas, which blows where the
+  line, or a made-up one if there is none. In DJI's simulator it has the lines within 1 km of the drone instead, chosen again as it flies. A tower
+  goes at each corner of a line, and others in between so that no span is longer than 300 m. `DemoWall` is that of the wall: a stack that leaks gas, which blows where the
   pilot set the wind, and a post for each point. Only there does the demo drone have a height limit. `DemoRoad` is that of
   the odometer: a road with boxes as cars, and a second camera on the drone. `Perspective` is the geometry of the demo
   video. The left dial tilts the camera and the right dial turns it. A switch in the hidden settings makes the second
@@ -217,8 +219,7 @@ Next: try the macros in DJI's simulator on the M300, propellers off. Check there
 - That a stick, the pause button and turning the simulator off give control back at once.
 - That both ways of telling the simulator runs agree. If one stays off, macros refuse to start.
 - That the simulated world matches the simulator: where the drone is, which way the nose and the camera point, and
-  the height. Power lines shows every line that the map shows, where it really is, up to 3 km from where the simulator
-  starts. Wires without heights in the file hang at 15 m, and with them, at 15 m at the corner closest to that place.
+  the height. Power lines shows every line that the map shows, where it really is, within 1 km of the drone. Wires without heights in the file hang at 15 m, and with them, at 15 m at the corner closest to that place.
 
 Later: what the thermal lens sees, as a frame over the wide video. Let the pilot choose the angles of the pitch buttons.
 The Matrice 4TD zooms in other steps: check what it announces, because `CameraZoom` falls back to those of the H20T.
